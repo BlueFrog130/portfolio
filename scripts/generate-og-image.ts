@@ -7,7 +7,7 @@ import { generateSvg } from '../vite-plugin-og-image';
 
 const svg = generateSvg({
 	title: profile.tagline,
-	description: `${profile.name}, senior software engineer in South Dakota`,
+	description: `${profile.name}, senior software engineer from South Dakota`,
 });
 const png = new Resvg(svg, {
 	font: { fontDirs: [resolve('fonts')], defaultFontFamily: 'Overpass' },

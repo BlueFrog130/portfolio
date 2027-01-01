@@ -42,6 +42,10 @@ export function Arrival() {
 						</a>
 						. I’m happy to talk about a role, a project or the drive.
 					</p>
+					<p className="mt-4 max-w-[44ch] text-xl">
+						I live in {profile.location}, for now and plan to move back to South
+						Dakota.
+					</p>
 					<div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
 						<ButtonLink tone="lamp" href={links.email}>
 							Email Adam

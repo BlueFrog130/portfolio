@@ -14,7 +14,7 @@ export function Hero() {
 					{'Front\u00a0end, back\u00a0end, '}
 					<span className="block">and the people in between.</span>
 				</h1>
-				<p className="mt-5 max-w-[56ch] text-lg sm:text-xl">
+				<p className="mt-5 max-w-[56ch] text-lg text-pretty sm:text-xl">
 					{profile.summary}
 				</p>
 				<div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">

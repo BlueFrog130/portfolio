@@ -55,6 +55,9 @@ Confirmed decisions for the redesign:
 
 - Name: Adam Grady. Title: Senior Software Engineer.
 - Domain: adamgrady.dev.
+- Location: Wichita, Kansas since 2026, with a plan to return to South Dakota. Say “from South Dakota”, not “in South Dakota”.
+- Current job: Senior Software Engineer at VaxCare, since April 2026.
+- Adam was the sole developer of wPap, which continues wMammogram for cervical cancer.
 
 ## Evidence on Hand
 

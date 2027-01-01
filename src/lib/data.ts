@@ -38,10 +38,10 @@ export interface Publication {
 export const profile = {
 	name: 'Adam Grady',
 	title: 'Senior Software Engineer',
-	location: 'Sioux Falls, SD',
+	location: 'Wichita, Kansas',
 	tagline: 'Front end, back end, and the people in between.',
 	summary:
-		'I’m a senior software engineer in South Dakota. I build web products from the first sketch to the server, and I help the teams around me do it too.',
+		'I’m a senior software engineer from South Dakota, now in Wichita, Kansas. I build web products from the first sketch to the server, and I help the teams around me do it too.',
 	email: 'adam.grady@live.com',
 };
 
