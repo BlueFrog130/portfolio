@@ -1,11 +1,11 @@
-import ogImage from 'virtual:og-image?title=Static Site Generation Without the Framework&description=Building a custom SSG pipeline with Vite, including route entry discovery, module preloading from manifests, and server routes for RSS and sitemaps.&tags=SSG,Vite,Performance&type=blog&seriesPart=3&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=Static Site Generation Without the Framework&description=How I pre-render a React app with Vite, and why I threw out my first version.&tags=SSG,Vite,Performance&type=blog&seriesPart=3&seriesTotalParts=9';
 import { Tree } from '@/lib/components/ui/Tree';
 
 export const metadata = {
 	slug: 'building-portfolio-part-3-ssg',
 	title: 'Static Site Generation Without the Framework',
 	description:
-		'Building a custom SSG pipeline with Vite, including route entry discovery, module preloading from manifests, and server routes for RSS and sitemaps.',
+		'How I pre-render a React app to HTML with Vite, why I threw out my first version, and the duplicate head tag problem nobody warned me about.',
 	tags: ['SSG', 'Vite', 'Performance'],
 	publishedAt: '2025-12-16T10:00:00.000Z',
 	featuredImage: ogImage,
@@ -18,336 +18,137 @@ export const metadata = {
 	},
 };
 
-_Part 3 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+My first static site generator was a web crawler. It rendered the home page, ran a regex over the HTML to find links, rendered those pages, and kept going until it ran out of links:
 
----
+```typescript
+function extractLinks(html: string): string[] {
+	const linkRegex = /href="(\/[^"#]*)"/g;
+	// ...
+}
+```
 
-"Just render your React app to HTML at build time." That's how every SSG tutorial starts. None of them mention the hydration mismatches, the head tag duplication, or the module preloading that makes the difference between a fast site and a slow one.
+It worked, and I never had to list my pages anywhere. It also grew to 534 lines, with a lot of them spent matching URLs back to source files. And if nothing linked to a page, it didn't get built.
 
-Static Site Generation is conceptually simple. The implementation details are where it gets interesting.
+The version I run now is 181 lines and doesn't crawl anything.
 
-## What SSG Actually Means
+## The idea
 
-At its core, SSG is three steps:
+Static site generation (SSG) means running your React app at build time and saving the HTML. Visitors get a finished page right away, then React loads and attaches event handlers to what's already there. That second step is hydration.
 
-1. **Build time**: Render each page to HTML
-2. **Serve time**: Send static HTML files (fast, cacheable, cheap)
-3. **Client time**: React "hydrates" the HTML, attaching event handlers
+The basic version is about ten lines of code. The rest of this post is about everything around those ten lines.
 
-The user gets instant content (the HTML is already there), then the page becomes interactive once JavaScript loads. Best of both worlds—if you can make it work.
+## Three builds
 
-## The Build Pipeline
-
-Before diving into the SSG script itself, here's how Vite builds everything:
+Vite 7 can build several targets from one config through its [environment API](https://vite.dev/guide/api-environment). I have three:
 
 ```typescript
 // vite.config.ts
 environments: {
-  client: {
-    build: { outDir: 'dist/client', manifest: true }
-  },
-  ssr: {
-    build: { outDir: 'dist/server', ssr: true }
-  },
-  ssg: {
-    build: {
-      outDir: 'dist/ssg',
-      ssr: true,
-      rollupOptions: {
-        input: resolve(__dirname, 'src/entry-server.tsx')
-      }
-    }
-  }
+	client: { build: { outDir: 'dist/client', manifest: true } },
+	ssr: { build: { outDir: 'dist/server', ssr: true } },
+	ssg: { build: { outDir: 'dist/ssg', ssr: true } },
 },
 builder: {
-  async buildApp(builder) {
-    await Promise.all([
-      builder.build(builder.environments.client),
-      builder.build(builder.environments.ssr),
-      builder.build(builder.environments.ssg),
-    ]);
-    await ssg(); // Our custom SSG script
-  }
-}
+	async buildApp(builder) {
+		await Promise.all([
+			builder.build(builder.environments.client),
+			builder.build(builder.environments.ssr),
+			builder.build(builder.environments.ssg),
+		]);
+		await ssg();
+	},
+},
 ```
 
-Three parallel builds:
+`client` is what browsers download. `ssr` is the Cloudflare Worker, which [Part 5](/blog/building-portfolio-part-5-hosting) covers. `ssg` is the same React app built to run in Node, and it only exists so the script at the end can import it.
 
-- **client**: The browser bundle with code splitting
-- **ssr**: The Cloudflare Worker for API routes
-- **ssg**: A Node-compatible build of the React app for pre-rendering
+## Rendering a page
 
-The `manifest: true` on the client build is important—it generates a JSON file mapping source files to output chunks. We'll use that for module preloading.
-
-Vite is doing a lot of the heavy lifting here: bundling, code splitting, tree shaking, and compiling JSX/TypeScript. The SSG script just needs to render routes and write HTML files. Thanks to Vite's new [environment api](https://vite.dev/guide/api-environment), we can orchestrate everything cleanly.
-
-## The Server Entry
-
-The SSG script needs a way to render React to HTML. That's the server entry:
+The `ssg` build exports a `render` function that takes a path and returns HTML:
 
 ```tsx
 // src/entry-server.tsx
-import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
-import { Head } from './lib/head';
-
-export async function render(
-	path: string,
-	options?: { manifest?: Manifest },
-): Promise<RenderResult> {
+export async function render(path: string, options?: RenderOptions) {
 	const stream = await renderToReadableStream(
 		<StrictMode>
-			<RouterProvider initialPath={path} routes={routes}>
-				<Router />
-			</RouterProvider>
+			<AnalyticsProvider>
+				<RouterProvider initialPath={path} routes={routes}>
+					<Router />
+				</RouterProvider>
+			</AnalyticsProvider>
 		</StrictMode>,
 	);
 
-	// Wait for all Suspense boundaries to resolve
 	await stream.allReady;
 
 	const html = await streamToString(stream);
-
-	// Generate head with preloads from manifest
-	const meta = getMetaForPath(path, routes);
-	const manifestPreloads = options?.manifest
-		? getManifestAssets(options.manifest, path)
-		: { preloads: [], stylesheets: [] };
-
-	const head = renderToStaticMarkup(
-		<Head {...meta} {...manifestPreloads} url={path} server={true} />,
-	);
-
+	// ...render the head tags too
 	return { html, head };
 }
 ```
 
-A few things happening here:
+The line that matters is `await stream.allReady`. Every page is lazy-loaded, so without it you can save the "Loading..." fallback to disk and serve that to everyone.
 
-- **`renderToReadableStream`**: React 18+ streaming API. Returns a stream we can convert to a string.
-- **`stream.allReady`**: Waits for all Suspense boundaries to resolve. Since we're pre-rendering, we want the complete HTML.
-- **`initialPath`**: Tells the router which route to render (see [Part 2](/blog/building-portfolio-part-2-router)).
-- **`manifest` option**: The Vite build manifest, used to calculate module preloads for each page.
-- **`renderToStaticMarkup`**: Faster than streaming for the head since we don't need hydration there.
+## Which pages exist?
 
-## Route Discovery via Entries
-
-Rather than auto-crawling links at build time, each route declares its own entry points. The file-based routing system (see [Part 2](/blog/building-portfolio-part-2-router)) uses `+Page.options.ts` files where dynamic routes export an `entries()` function:
+This is the part I rewrote. Instead of discovering pages by following links, each dynamic route says what it contains. The [options file](/blog/building-portfolio-part-2-router) next to the page exports `entries`:
 
 ```typescript
 // src/pages/blog/[slug]/+Page.options.ts
-export const entries = () => blogPosts.map((post) => `/blog/${post.slug}`);
+export const entries = () =>
+	blogPosts.map((post) => ({
+		path: `/blog/${post.slug}`,
+		params: { slug: post.slug },
+	}));
 ```
 
-The server entry collects all entries from all routes:
-
-```typescript
-// src/entry-server.tsx
-export function entries() {
-	return routes
-		.flatMap((route) => {
-			if (route.entries) {
-				// Dynamic route - expand to all concrete paths
-				return route.entries().map((path) => ({
-					path,
-					mode: 'page',
-				}));
-			}
-			// Static route - use the path directly
-			return [{ path: route.path, mode: 'page' }];
-		})
-		.concat(
-			// Add server routes (feed.xml, sitemap.xml, etc.)
-			serverRoutes.map(({ path }) => ({
-				path,
-				mode: 'server',
-			})),
-		);
-}
-```
-
-The SSG script then iterates over these entries:
+The script asks for the full list and writes one file per entry:
 
 ```typescript
 // scripts/ssg.ts
-const allEntries = entries();
-
-for (const entry of allEntries) {
+for (const entry of entries()) {
 	if (entry.mode === 'page') {
-		console.log(`  -> Rendering page: ${entry.path}`);
 		const { html, head } = await render(entry.path, { manifest });
 
 		const pageHtml = template
 			.replace('<!--app-html-->', html)
 			.replace('<!--app-head-->', head);
 
-		writeHtmlFile(entry.path, pageHtml);
-	} else if (entry.mode === 'server') {
-		console.log(`  -> Rendering server route: ${entry.path}`);
-		const result = await renderServerRoute(entry.path);
-		if (result) writeFile(entry.path, result);
+		// '/blog' becomes blog/index.html, '*' becomes 404.html
+		writeFileSync(outputPath, pageHtml, 'utf-8');
 	}
+	// ...
 }
 ```
 
-This approach has a nice property: routes are explicit about what they generate. No crawling means no orphan pages slipping through, and dynamic routes declare exactly which slugs should be pre-rendered.
+If you've used `generateStaticParams` in Next.js, it's the same idea. I got there the long way.
 
-## Module Preloading
+## Files that aren't pages
 
-This is where SSG pays dividends. Remember how every route is lazy-loaded ([Part 2](/blog/building-portfolio-part-2-router))? Without preloading, navigating to `/blog/some-post` would:
-
-1. Load the page
-2. Discover it needs the blog post chunk
-3. Fetch the chunk
-4. Render
-
-With preloading, we tell the browser "you're going to need these files" before it asks:
-
-```html
-<link rel="modulepreload" href="/assets/+Page-ghi789.js" />
-<link rel="modulepreload" href="/assets/some-post-xyz.js" />
-```
-
-The SSG script calculates preloads by walking the manifest's import graph:
-
-```typescript
-function getModulePreloads(
-	path: string,
-	manifest: Manifest,
-	routeMappings: RouteMapping[],
-): string[] {
-	const preloads = new Set<string>();
-	const route = findRouteSource(path, routeMappings);
-	if (!route) return [];
-
-	function collectImports(key: string, visited = new Set<string>()) {
-		if (visited.has(key)) return;
-		visited.add(key);
-
-		const entry = manifest[key];
-		if (!entry) return;
-
-		// Add the file itself (except main entry)
-		if (!entry.isEntry) {
-			preloads.add(entry.file);
-		}
-
-		// Recursively collect imports
-		if (entry.imports) {
-			for (const imp of entry.imports) {
-				collectImports(imp, visited);
-			}
-		}
-	}
-
-	collectImports(route.source);
-
-	// Also preload content (MDX files)
-	if (route.contentSource) {
-		collectImports(route.contentSource);
-	}
-
-	return [...preloads];
-}
-```
-
-Each page gets exactly the preloads it needs—no more, no less. The home page preloads its chunk. The blog post page preloads the post layout chunk plus the specific MDX content chunk.
-
-## Server Routes
-
-Not everything is HTML. RSS feeds, sitemaps, and other non-React content need to be generated at build time too. The file-based routing supports `+server.ts` files for this:
+The RSS feed and the sitemap need building too, and they aren't React. For those I added a second file convention. A folder with a `+server.ts` exports a `get` function that returns a string, and the folder name becomes the file name:
 
 ```typescript
 // src/pages/feed.xml/+server.ts
-import { blogPosts } from '@/content/blog';
-
 export function get() {
-	const baseUrl = import.meta.env.VITE_BASE_URL;
-
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
 	<channel>
 		<title>Adam Grady's Blog</title>
-		<link>${baseUrl}/blog</link>
-		${blogPosts.map(
-			(post) => `
-		<item>
-			<title>${escapeXml(post.title)}</title>
-			<link>${baseUrl}/blog/${post.slug}</link>
-			<pubDate>${new Date(post.publishedAt).toUTCString()}</pubDate>
-		</item>`,
-		)}
+		${blogPosts.map(toRssItem).join('')}
 	</channel>
 </rss>`;
 }
 ```
 
-The server entry discovers these routes the same way it discovers pages:
-
-```typescript
-// src/entry-server.tsx
-const serverImports = import.meta.glob<{ get: () => string }>(
-	'./pages/**/+server.ts',
-);
-
-const serverRoutes = Object.entries(serverImports).map(([path, mod]) => ({
-	path: path.replace('./pages', '').replace('/+server.ts', ''),
-	mod,
-}));
-
-export async function renderServerRoute(path: string): Promise<string | null> {
-	for (const { path: routePath, mod } of serverRoutes) {
-		if (matchPath(routePath, path).matched) {
-			const module = await mod();
-			return module.get();
-		}
-	}
-	return null;
-}
-```
-
-The folder name becomes the output file. `src/pages/feed.xml/+server.ts` generates `dist/static/feed.xml`. Same for `sitemap.xml` or any other static file type.
-
-## The HTML Template
-
-The source `index.html` is a simple template that Vite uses by default:
-
-```html
-<!doctype html>
-<html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<!--app-head-->
-	</head>
-	<body>
-		<div id="root"><!--app-html--></div>
-		<script type="module" src="/src/entry-client.tsx"></script>
-	</body>
-</html>
-```
-
-The SSG script replaces the placeholders:
-
-```typescript
-const pageHtml = template
-	.replace('<!--app-html-->', html)
-	.replace('<!--app-head-->', head);
-```
-
-The head includes everything: meta tags, OpenGraph, stylesheets, and module preloads—all generated by the `Head` component with the manifest data.
-
-## Output Structure
-
-After SSG runs, the output looks like:
+The same loop handles them. After a build, `dist/static` looks like this:
 
 <Tree
 	root="dist/static"
 	items={[
 		{ name: 'index.html', description: '/' },
-		{ name: '404.html', description: 'Fallback for unknown routes' },
-		{ name: 'feed.xml', description: 'RSS feed (server route)' },
-		{ name: 'sitemap.xml', description: 'Sitemap (server route)' },
+		{ name: '404.html', description: 'the * route' },
+		{ name: 'feed.xml', description: 'from +server.ts' },
+		{ name: 'sitemap.xml', description: 'from +server.ts' },
 		{
 			name: 'blog',
 			children: [
@@ -359,77 +160,35 @@ After SSG runs, the output looks like:
 			],
 		},
 		{
-			name: 'projects',
+			name: 'project',
 			children: [
 				{
 					name: 'portfolio',
-					children: [{ name: 'index.html', description: '/projects/portfolio' }],
+					children: [{ name: 'index.html', description: '/project/portfolio' }],
 				},
 			],
 		},
-		{
-			name: 'terminal',
-			children: [{ name: 'index.html', description: '/terminal' }],
-		},
-		{
-			name: 'assets',
-			children: [
-				{ name: 'index-[hash].js', description: 'Main bundle' },
-				{ name: '+Page-[hash].js', description: 'Route chunks' },
-				{ name: 'style-[hash].css', description: 'Styles' },
-			],
-		},
+		{ name: 'assets', isFolder: true, description: 'JS, CSS, images' },
 	]}
 />
 
-Each page route gets its own `index.html`. Server routes produce files matching their folder names. Cloudflare (and most hosts) serve `index.html` automatically for directory requests, so `/blog` serves `/blog/index.html`.
+## The head tag mess
 
-## Hydration
+Head tags gave me more trouble than rendering did.
 
-When the browser loads a pre-rendered page, React needs to "hydrate" it—attach event handlers to the existing HTML instead of re-rendering from scratch.
+Every page needs its own title, description and Open Graph tags in the static HTML. They also have to change when you navigate in the browser. I didn't want one implementation for the build and another for the client, so there's a single `<Head>` component that does both. React 19 helps a lot here, because it moves any `<title>` or `<meta>` you render up into `<head>` for you.
 
-The client entry does this:
+The trouble is the first page load. The static HTML already has a title and a full set of meta tags. When `<Head>` renders in the browser, React doesn't know those tags are its own, so it adds a second copy.
 
-```tsx
-// src/entry-client.tsx
-import { hydrateRoot } from 'react-dom/client';
-
-hydrateRoot(
-	document.getElementById('root')!,
-	<StrictMode>
-		<RouterProvider routes={routes}>
-			<Router />
-		</RouterProvider>
-	</StrictMode>,
-);
-```
-
-`hydrateRoot` instead of `createRoot`. React walks the existing DOM, verifies it matches what it would render, and attaches handlers. If there's a mismatch, you get a hydration error—usually caused by the server and client rendering different content.
-
-Common causes:
-
-- Using `Date.now()` or `Math.random()` during render
-- Reading browser-only APIs during SSR
-- Router path mismatch between SSG and client
-
-The router handles this by accepting `initialPath` during SSG and reading `window.location` during hydration—they should always match.
-
-## Head Generation
-
-Each page needs proper meta tags for SEO and social sharing. The typical approach is to have a string-based `generateHead()` function for SSG and a separate React component for client-side updates. But that means maintaining two implementations that need to stay in sync.
-
-Instead, I use a single `Head` component for both:
+My fix is to render nothing at first, then clean up and take over:
 
 ```tsx
 // src/lib/head/Head.tsx
 export function Head({
 	title,
 	description,
-	url,
-	ogImage,
-	keywords,
-	type = 'website',
 	server = false,
+	...rest
 }: HeadProps) {
 	const [isClient, setIsClient] = useState(server);
 
@@ -438,138 +197,62 @@ export function Head({
 		setIsClient(true);
 	}, []);
 
-	if (!isClient) {
-		return null;
-	}
-
-	const fullUrl = `${BASE_URL}${url}`;
-	// ...
+	if (!isClient) return null;
 
 	return (
 		<>
 			<title>{title}</title>
 			<meta name="description" content={description} />
-			<meta property="og:title" content={title} />
-			<meta property="og:description" content={description} />
-			{/* ... */}
+			{/* ...Open Graph, Twitter, canonical, JSON-LD */}
 		</>
 	);
 }
 ```
 
-React 19 automatically hoists `<title>`, `<meta>`, and `<link>` tags to the document `<head>`. No portal required, no Helmet library. You render them inline and React handles the rest.
+At build time I pass `server={true}`, so the tags render immediately. In the browser it starts out returning `null`, which gives hydration nothing to disagree with. Then the effect deletes the static tags and the component renders its own. After that, React owns them and updates them on every navigation.
 
-### Server vs Client Rendering
+`clearExistingMetaTags` is about 50 lines of `querySelector(...).remove()`. It isn't pretty. It's the kind of thing a framework hides from you.
 
-During SSG, the component renders with `server={true}`:
+## Hydration
+
+The client side is short:
 
 ```tsx
-// entry-server.tsx
-const headStream = await renderToReadableStream(
-	<Head {...meta} url={path} server={true} />,
+// src/entry-client.tsx
+hydrateRoot(
+	document.getElementById('root')!,
+	<StrictMode>
+		<App />
+	</StrictMode>,
 );
 ```
 
-This produces HTML that gets injected into each page's `<head>`. Standard SSG behavior.
+React walks the existing HTML and expects to find exactly what it would have rendered. Anything that differs between build and browser breaks that: `Date.now()`, `Math.random()`, reading `window` during render. For the router, the build passes in the path and the browser reads `window.location`, and the two have to agree.
 
-On the client, the component needs to handle hydration carefully. If it rendered the same tags immediately, React would try to hydrate against the SSG-generated HTML—but those tags are in the `<head>`, not inside the React root. Hydration would fail or produce duplicates.
+## Telling the browser what's coming
 
-The solution is two-pass rendering:
+Since pages are split into chunks, a browser would normally load the main script, run it, find out it needs more files, and then go get them. You can skip some of that back and forth with `modulepreload` tags:
 
-1. **First pass**: Return `null`. React hydrates successfully because there's nothing to match.
-2. **Second pass**: After `useEffect` runs, render the actual tags. React 19 hoists them to `<head>`.
+```html
+<link rel="modulepreload" href="/assets/Prose-BIO093ai.js" />
+```
 
-The `useState(server)` initialization handles this. On the server, `server={true}` so it renders immediately. On the client, `server` defaults to `false`, so `isClient` starts as `false` and only becomes `true` after the effect runs.
-
-### Cleaning Up SSG Tags
-
-There's a catch. When navigating to a new page, the new route's `Head` component renders fresh meta tags. But the old page's SSG-generated tags are still sitting in the `<head>`. Now you have duplicates—two titles, two descriptions, two OG images.
-
-Search engines might pick up the wrong one. Page weight increases. The canonical URL could be wrong.
-
-The fix is manual cleanup before React adds new tags:
+With `manifest: true`, Vite writes a JSON file that maps each source file to its output and imports. The build looks up the page's entry and adds a tag for everything it imports:
 
 ```typescript
-function clearExistingMetaTags() {
-	document.querySelector('title')?.remove();
+const entry = Object.values(manifest).find((e) => e.src === src);
 
-	const metaNames = [
-		'description',
-		'author',
-		'keywords',
-		'twitter:card' /* ... */,
-	];
-	metaNames.forEach((name) => {
-		document.querySelector(`meta[name="${name}"]`)?.remove();
-	});
-
-	const metaProperties = ['og:type', 'og:url', 'og:title' /* ... */];
-	metaProperties.forEach((property) => {
-		document.querySelector(`meta[property="${property}"]`)?.remove();
-	});
-
-	document.querySelector('link[rel="canonical"]')?.remove();
-	document.querySelector('script[type="application/ld+json"]')?.remove();
-}
+const preloads = entry.imports
+	?.map((key) => manifest[key])
+	.map((e) => `/${e.file}`);
 ```
 
-This runs in the `useEffect` before `setIsClient(true)`. The SSG tags get removed, then React adds the new ones. Clean slate on every navigation.
+This only goes one level deep. It covers the shared chunks a page imports, but not the page's own chunk or the MDX file for a given post. The crawler version did include those. It's the one thing I lost in the rewrite, and it's worth putting back.
 
-Is this elegant? Not particularly. It's the kind of thing frameworks hide from you. But it's also about 30 lines of code, it works reliably, and I understand exactly what it does. That trade-off works for me.
+## Should you do this?
 
-The route's `meta` property (defined in `routes.ts`) provides the data. For dynamic routes like `/blog/:slug`, meta is a function that computes values from params.
+For a real project, probably not. [Astro](https://astro.build/) is very good at this, and [Vike](https://vike.dev/) is close to what I ended up with if you want to stay in Vite and keep control. Mine renders pages one at a time and rebuilds everything on every deploy. With about twenty pages I don't notice. With two thousand I would.
 
-## The Build Output
+But if you've only ever seen SSG as a setting in a config file, it's worth writing one. It's a small program, and you find out quickly which parts are annoying.
 
-Running `pnpm build` produces:
-
-```
-  -> Rendering page: /
-  -> Rendering page: /blog
-  -> Rendering page: /blog/building-portfolio-part-1-why
-  -> Rendering page: /blog/building-portfolio-part-2-router
-  -> Rendering page: /projects/portfolio
-  -> Rendering page: /terminal
-  -> Rendering page: *
-  -> Rendering server route: /feed.xml
-  -> Rendering server route: /sitemap.xml
-
-Copying static assets...
-
-SSG build complete!
-Output: dist/static
-```
-
-Each route declares what it generates. Dynamic routes expand via their `entries()` function. Server routes produce non-HTML files.
-
-## What I'd Change for a Larger Site
-
-This SSG implementation is tailored for a portfolio. For a larger site, I'd consider:
-
-- **Incremental builds**: Only re-render pages whose content changed
-- **Parallel rendering**: Render multiple pages concurrently (currently sequential)
-- **Build caching**: Cache rendered HTML between builds
-
-None of these are hard—they're just not worth the complexity for a handful of pages. Sitemap generation is already handled by a server route that reads from the same `entries()` data.
-
-## Alternatives I Considered
-
-**Next.js**: The obvious choice. `getStaticProps` and `getStaticPaths` are well-designed. But I wanted to understand SSG at a lower level, and I didn't want to accept Next.js's opinions about everything else.
-
-**Astro**: Great for content-heavy sites. The island architecture is clever. But I wanted a fully interactive React app, not islands of interactivity in a sea of static HTML.
-
-**vite-plugin-ssr** (now Vike): Closest to what I built. If I were starting over, I might use it. But rolling my own taught me more about how SSG actually works.
-
-## The Full Picture
-
-The complete SSG system is about 300 lines across a few files:
-
-- `scripts/ssg.ts` - Entry iteration, manifest parsing, HTML generation
-- `src/entry-server.tsx` - React rendering, route entries, server route discovery
-- `src/lib/head/Head.tsx` - Unified head component for server and client
-- `src/pages/**/+Page.options.ts` - Route metadata, loaders, and entry points
-- `src/pages/**/+server.ts` - Non-HTML static files (RSS, sitemap)
-
-No special webpack loaders, no framework-specific data fetching conventions, no magic. Routes declare what they render via `entries()`. Server routes export a `get()` function that returns a string. The SSG script iterates and writes files. The head management is the messiest part—cleaning up SSG tags on navigation isn't pretty—but it's explicit and debuggable.
-
----
+[Part 4](/blog/building-portfolio-part-4-mdx) covers where the content comes from.

@@ -1,10 +1,10 @@
-import ogImage from 'virtual:og-image?title=Why I Built My Own Portfolio Framework&description=The philosophy behind building a custom React portfolio without Next.js, Remix, or TanStack Start.&tags=React,Architecture,Meta-Frameworks&type=blog&seriesPart=1&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=Four Frameworks Later, I Built My Own Portfolio Stack&description=Why I dropped SvelteKit, Next.js, Astro and TanStack Start, and what replaced them.&tags=React,Architecture,Meta-Frameworks&type=blog&seriesPart=1&seriesTotalParts=9';
 
 export const metadata = {
 	slug: 'building-portfolio-part-1-why',
-	title: 'Why I Built My Own Portfolio Framework',
+	title: 'Four Frameworks Later, I Built My Own Portfolio Stack',
 	description:
-		'The philosophy behind building a custom React portfolio without Next.js, Remix, or TanStack Start.',
+		'I tried SvelteKit, Next.js, Astro and TanStack Start for one portfolio site. Then I deleted all of it and wrote the router and static site generator myself.',
 	tags: ['React', 'Architecture', 'Meta-Frameworks'],
 	publishedAt: '2025-12-16T08:00:00.000Z',
 	featuredImage: ogImage,
@@ -18,90 +18,73 @@ export const metadata = {
 	},
 };
 
-_Part 1 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+On November 1, 2025, I pushed a commit to my portfolio called "another framework change." Three and a half weeks later I pushed one called "starting from scratch." It deleted 18,690 lines. (Most of that was the lockfile and generated types. Call it 2,700 lines of actual site.)
 
----
+The site you're reading came out of that second commit. It's a React app with a router and a static site generator I wrote myself, plus a small backend for analytics and an AI chat. Hosting costs me nothing.
 
-I've mass-deleted more portfolio code than most people will ever write.
+This series covers how each piece works, including the parts I got wrong the first time.
 
-Early in 2025, I set out to build a new personal portfolio website. What started as a simple project turned into a months-long journey through the modern JavaScript ecosystem, and eventually led me to abandon meta-frameworks entirely. This series documents that journey, the decisions I made, and what I learned along the way.
+## The four attempts
 
-## The Framework Graveyard
+I started in May 2025 with [SvelteKit](https://svelte.dev/docs/kit). I'd been using it for a few years and I like how close it feels to writing plain JavaScript. That was also the problem. I wanted this project to push me on React, and I was building it in the tool I already knew.
 
-The JavaScript ecosystem moves fast. New frameworks and meta-frameworks appear constantly, each promising to solve the problems of the last. For a portfolio site—something that should be simple—the options are overwhelming.
+[Next.js](https://nextjs.org/) was the obvious next step. I wanted to host on Cloudflare, though, and a lot of Next.js assumes you're on Vercel. I spent more time fighting the framework than building the site.
 
-For the last few years, I've primarily used SvelteKit, appreciating its simplicity and how close it feels to writing vanilla JavaScript. For this portfolio, though, I wanted to challenge myself with React and brush up on its modern features.
+Then [Astro](https://astro.build/). I liked how it treats content, but islands make the most sense when most of the page is static. I wanted one interactive React app.
 
-But I didn't start with a custom solution. The portfolio you're reading this on went through four complete rewrites:
+[TanStack Start](https://tanstack.com/start/latest) came closest to what I was after. It was also still pre-1.0, and I didn't want to chase breaking changes on a site I was trying to finish.
 
-1. [SvelteKit](https://kit.svelte.dev/) - My comfort zone, but I wanted to branch out and explore the React ecosystem that dominates the job market.
-2. [Next.js](https://nextjs.org/) - The obvious choice for React. I hit walls with Vercel-centric deployment assumptions and spent more time fighting the framework than building my site.
-3. [Astro](https://astro.build/) - Loved the content-first philosophy, but the island architecture felt like overkill for a fully interactive React app.
-4. [TanStack Start](https://tanstack.com/start/v1) - Promising, but still in beta. Too many rough edges and breaking changes for a project I wanted to ship.
+That's four setups for one portfolio. I thought about writing plain HTML, but I still wanted the React practice. And what the site needed from a framework turned out to be a short list: match a URL to a page, render every page to HTML at build time, and read metadata out of my content files.
 
-After four false starts, I asked myself: why am I fighting these tools? A portfolio doesn't need server-side rendering, complex data fetching, or most of what these frameworks provide. I briefly considered just writing plain HTML—but I wanted to stay sharp with React. So I built exactly what I needed and nothing more.
+So I wrote those three things.
 
-## Why Custom?
+## What I got out of it
 
-### Control
+Mostly, I understand my own site now. I'd imported `useRouter` for years without thinking much about what was behind it. When something breaks here, the code at fault is usually mine and I know which file to open.
 
-Meta-frameworks are opinionated by design. That's usually a feature, not a bug—until your opinions diverge from theirs. I wanted to deploy to Cloudflare Workers, structure my routes a specific way, and avoid patterns I didn't need. Building custom meant every decision was mine to make.
+It's also small. I originally wanted only React and TypeScript, which lasted about a day before I missed hot reloading and added Vite. After that I tried to add a dependency only when I had a use for it.
 
-### Understanding the Abstractions
+And nobody else's opinions are in the way. I wanted to deploy to Cloudflare Workers and lay out my routes a certain way, and there was nothing to work around.
 
-There's a difference between using a router and understanding how routing works. I'd been importing `useRouter` for years without thinking about what happens underneath. Building these primitives myself filled in gaps I didn't know I had.
+## What it cost
 
-### Right-Sized for the Job
+Time, first of all. I spent weeks building things Next.js gives you on day one. On a client project with a deadline that would be irresponsible.
 
-My initial goal was minimal dependencies: just React and TypeScript. That lasted about a day before I missed hot module replacement. Vite came in, but I resisted adding more. The result is a stack with only what I actually use—no dead code from features I'll never touch.
+My router also handles my use cases and nothing else. Next.js has had millions of people finding its edge cases. And when I get stuck on my own code, there's no Stack Overflow answer to find. The documentation is whatever comments I left.
 
-## The Trade-offs
+I'd make that trade again for a personal site. [Part 9](/blog/building-portfolio-part-9-lessons) goes into when I wouldn't.
 
-I'm not going to pretend this approach is right for everyone. Here's an honest look at what you're signing up for:
+## The stack
 
-### What You Gain
+| Piece                                                 | What it does here                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------- |
+| [React 19](https://react.dev/) (canary)               | UI, plus the `<ViewTransition>` component                  |
+| [TypeScript](https://www.typescriptlang.org/)         | Everywhere, front to back                                  |
+| [Vite 7](https://vite.dev/)                           | Dev server, bundling, and the base for the static build    |
+| [Tailwind CSS v4](https://tailwindcss.com/)           | Styling                                                    |
+| [MDX](https://mdxjs.com/)                             | Blog posts and project pages                               |
+| [Cloudflare Workers](https://workers.cloudflare.com/) | Hosting, with D1 for analytics and Workers AI for the chat |
+| [Hono](https://hono.dev/)                             | API routes inside the Worker                               |
 
-- **No black boxes**: When something breaks, you wrote the code. No digging through framework internals or waiting for upstream fixes.
-- **Deployment freedom**: No vendor lock-in. The output is static HTML and a standard Worker—deploy it anywhere.
-- **Exactly what you need**: Every line of infrastructure code exists because I needed it, not because it might be useful someday.
-
-### What You Lose
-
-- **Time**: I spent weeks building what Next.js gives you out of the box. For a client project with deadlines, this would be irresponsible.
-- **Battle-tested solutions**: My router handles my use cases. Next.js handles edge cases discovered by millions of users.
-- **Community resources**: When you hit a wall, Stack Overflow can't help. The documentation is whatever comments you left yourself.
-
-## The Tech Stack
-
-With the philosophy established, here's what I actually landed on. Each choice was deliberate—every dependency earned its place:
-
-- [React](https://react.dev/) - The UI library. Using the latest features including the React Compiler.
-- [TypeScript](https://www.typescriptlang.org/) - Non-negotiable for any project I work on.
-- [Vite](https://vitejs.dev/) - Build tooling, dev server, and the foundation for the custom SSG pipeline.
-- [Tailwind CSS](https://tailwindcss.com/) - Utility-first CSS. Fast to write, easy to maintain.
-- [Hono](https://hono.dev/) - Lightweight routing for the Cloudflare Worker backend.
-- [Cloudflare Workers](https://workers.cloudflare.com/) - Edge deployment with D1 for analytics and Workers AI for the chat feature.
-
-## Architecture Overview
-
-At a high level, the portfolio follows a straightforward architecture:
+## How it fits together
 
 <svg viewBox="0 0 600 280" className="w-full max-w-2xl mx-auto my-8" role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">Portfolio Architecture Diagram</title>
   <desc id="arch-desc">Build time flow from MDX to static HTML, deployed to Cloudflare Workers with static assets and API routes</desc>
 
-  <defs>
-    <linearGradient id="viteBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#646cff" stopOpacity="0.15"/>
-      <stop offset="100%" stopColor="#646cff" stopOpacity="0.05"/>
-    </linearGradient>
-    <linearGradient id="cfBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#f6821f" stopOpacity="0.15"/>
-      <stop offset="100%" stopColor="#f6821f" stopOpacity="0.05"/>
-    </linearGradient>
-  </defs>
+<defs>
+	<linearGradient id="viteBg" x1="0%" y1="0%" x2="100%" y2="100%">
+		<stop offset="0%" stopColor="#646cff" stopOpacity="0.15" />
+		<stop offset="100%" stopColor="#646cff" stopOpacity="0.05" />
+	</linearGradient>
+	<linearGradient id="cfBg" x1="0%" y1="0%" x2="100%" y2="100%">
+		<stop offset="0%" stopColor="#f6821f" stopOpacity="0.15" />
+		<stop offset="100%" stopColor="#f6821f" stopOpacity="0.05" />
+	</linearGradient>
+</defs>
 
-  {/* Build Time Box */}
+{/* Build Time Box */}
+
   <g>
     <rect x="20" y="20" width="560" height="90" rx="8" fill="url(#viteBg)" stroke="#646cff" strokeWidth="2"/>
     <rect x="20" y="20" width="560" height="32" rx="8" fill="#646cff" fillOpacity="0.2"/>
@@ -115,13 +98,28 @@ At a high level, the portfolio follows a straightforward architecture:
     <line x1="320" y1="74" x2="340" y2="74" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.6"/>
     <polygon points="350,74 340,70 340,78" fill="currentColor" fillOpacity="0.6"/>
     <text x="365" y="78" fill="currentColor" fontSize="12" fontWeight="500">Static HTML + Client JS</text>
+
   </g>
 
-  {/* Arrow Down */}
-  <line x1="300" y1="110" x2="300" y2="138" stroke="currentColor" strokeWidth="2" strokeOpacity="0.6"/>
-  <polygon points="300,150 294,138 306,138" fill="currentColor" fillOpacity="0.6"/>
+{/* Arrow Down */}
 
-  {/* Cloudflare Workers Box */}
+<line
+	x1="300"
+	y1="110"
+	x2="300"
+	y2="138"
+	stroke="currentColor"
+	strokeWidth="2"
+	strokeOpacity="0.6"
+/>
+<polygon
+	points="300,150 294,138 306,138"
+	fill="currentColor"
+	fillOpacity="0.6"
+/>
+
+{/* Cloudflare Workers Box */}
+
   <g>
     <rect x="20" y="150" width="560" height="110" rx="8" fill="url(#cfBg)" stroke="#f6821f" strokeWidth="2"/>
     <rect x="20" y="150" width="560" height="32" rx="8" fill="#f6821f" fillOpacity="0.2"/>
@@ -139,15 +137,21 @@ At a high level, the portfolio follows a straightforward architecture:
     <text x="440" y="212" textAnchor="middle" fill="currentColor" fontSize="13" fontWeight="500">API Routes (Hono)</text>
     <text x="440" y="232" textAnchor="middle" fill="currentColor" fontSize="11" fillOpacity="0.7">Analytics</text>
     <text x="440" y="248" textAnchor="middle" fill="currentColor" fontSize="11" fillOpacity="0.7">AI Chat</text>
+
   </g>
 </svg>
 
-**Static Site Generation (SSG)**: Pages are pre-rendered at build time using a custom auto-crawling script. The crawler starts at the root route and discovers all pages, generating static HTML for each.
+At build time, Vite bundles the app and a script renders every route to an HTML file. Cloudflare serves those files directly. React hydrates the page in the browser, and from then on my router handles navigation. The Worker only gets involved for `/api` requests.
 
-**Custom Router**: A lightweight client-side router handles navigation with support for dynamic routes (like `/project/:slug`), lazy loading, and view transitions.
+Each part of the series takes one of those pieces:
 
-**Content as Code**: Projects and blog posts are MDX files that export their own metadata. A custom Vite plugin extracts this metadata at build time.
+- [Part 2](/blog/building-portfolio-part-2-router): the router
+- [Part 3](/blog/building-portfolio-part-3-ssg): static site generation
+- [Part 4](/blog/building-portfolio-part-4-mdx): MDX content and a small Vite plugin
+- [Part 5](/blog/building-portfolio-part-5-hosting): hosting on Cloudflare
+- [Part 6](/blog/building-portfolio-part-6-ai-chat): the AI chat
+- [Part 7](/blog/building-portfolio-part-7-analytics): analytics
+- [Part 8](/blog/building-portfolio-part-8-performance): performance
+- [Part 9](/blog/building-portfolio-part-9-lessons): whether it was worth it
 
-**Edge Backend**: A Cloudflare Worker running Hono handles API routes for analytics tracking and AI-powered chat features, with D1 as the database.
-
-The beauty of this architecture is its simplicity—there's no magic. Every piece is visible, debuggable, and replaceable.
+They build on each other a little, but you can start with whichever one you came for. All the code is [on GitHub](https://github.com/BlueFrog130/portfolio).

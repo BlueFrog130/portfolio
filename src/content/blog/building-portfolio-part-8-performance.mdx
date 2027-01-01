@@ -1,10 +1,10 @@
-import ogImage from 'virtual:og-image?title=Performance Optimization&description=Achieving near-perfect Lighthouse scores with React Compiler, route-level code splitting, build-time module preloading, and edge caching.&tags=Performance,React,Vite&type=blog&seriesPart=8&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=What Actually Made My Portfolio Fast&description=98 on Lighthouse without a framework. Which parts mattered, and what is still slow.&tags=Performance,React,Vite&type=blog&seriesPart=8&seriesTotalParts=9';
 
 export const metadata = {
 	slug: 'building-portfolio-part-8-performance',
-	title: 'Performance Optimization',
+	title: 'What Actually Made My Portfolio Fast',
 	description:
-		'Achieving near-perfect Lighthouse scores with React Compiler, route-level code splitting, build-time module preloading, and edge caching.',
+		'A 98 on Lighthouse without a framework. Which decisions mattered, which ones barely did, and the two things I still need to fix.',
 	tags: ['Performance', 'React', 'Vite'],
 	publishedAt: '2025-12-16T15:00:00.000Z',
 	featuredImage: ogImage,
@@ -17,368 +17,106 @@ export const metadata = {
 	},
 };
 
-_Part 8 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+In December 2025 this site scored 98 for performance on mobile Lighthouse, and 100 for accessibility, best practices and SEO.
 
----
+Lighthouse is one simulated phone, though. These are from real visitors over the same period, at the 75th percentile, collected by [my own analytics](/blog/building-portfolio-part-7-analytics):
 
-A portfolio with a Lighthouse score of 60 tells recruiters one thing: this person doesn't practice what they preach. Performance optimization is where frameworks usually earn their keep—Next.js handles code splitting, image optimization, and preloading automatically. Without a framework, you handle it yourself.
+| Metric                          | This site | Google's "good" |
+| ------------------------------- | --------- | --------------- |
+| LCP (main content shows up)     | 881ms     | under 2.5s      |
+| INP (page responds to a tap)    | 31ms      | under 200ms     |
+| CLS (how much the layout jumps) | 0.021     | under 0.1       |
 
-The good news: the primitives aren't complicated. The bad news: nobody's going to remind you when you forget one.
+I've redesigned the site since then, so treat those as a snapshot. But most of the speed comes from a few boring decisions, and those haven't changed.
 
-## The Goal
+## Sending finished HTML
 
-Core Web Vitals are the metrics that matter:
+This is most of it. Every page is [rendered at build time](/blog/building-portfolio-part-3-ssg), so the first response from the server already has the headline, the text and the layout in it. The browser can paint before any JavaScript runs.
 
-- **LCP** (Largest Contentful Paint): Main content visible in under 2.5 seconds
-- **INP** (Interaction to Next Paint): Interactions respond in under 200ms
-- **CLS** (Cumulative Layout Shift): Page doesn't jump around (score under 0.1)
+In a plain client-rendered React app, the first response is an empty `<div>`. Everything below this point would only be making up for that.
 
-For a portfolio, these should be easy to hit. Static content, minimal JavaScript, fast hosting. But it's surprisingly easy to regress if you're not paying attention.
+It also helps that Cloudflare serves the files from a location near the visitor, and [no server code runs](/blog/building-portfolio-part-5-hosting) to produce them.
 
-## React Compiler
+## Only sending the code a page needs
 
-React 19 ships with an experimental compiler that automatically optimizes your components. No more manual `useMemo`, `useCallback`, or `React.memo`—the compiler figures out what needs memoization.
+Each route is its own chunk. These are the gzipped sizes from a recent build:
 
-Enable it in Vite:
+| File                                   | Gzipped |
+| -------------------------------------- | ------- |
+| Main bundle (React, router, analytics) | 83KB    |
+| Shared UI chunk                        | 23KB    |
+| Home page                              | 53KB    |
+| Terminal                               | 5KB     |
+| Blog index                             | 4KB     |
+| Blog post layout                       | 3KB     |
+| One blog post                          | 2-5KB   |
 
-```typescript
-// vite.config.ts
-import react from '@vitejs/plugin-react';
+The home page is the heavy one. It has the project cards, the AI chat, and the Markdown renderer the chat needs. Someone who lands on a blog post from a search result never downloads any of that.
 
-export default defineConfig({
-	plugins: [
-		react({
-			babel: {
-				plugins: ['babel-plugin-react-compiler'],
-			},
-		}),
-	],
-});
-```
+83KB is a lot for a main bundle on a site like this, and most of it is React itself. No amount of splitting gets rid of that.
 
-That's it. The compiler analyzes your components and inserts memoization where it helps.
+Lazy chunks make the next click slower, since there's something left to download. I cover that by [loading pages when you hover over a link](/blog/building-portfolio-part-2-router), and the build adds [`modulepreload` tags](/blog/building-portfolio-part-3-ssg) for the shared chunks each page uses.
 
-Before React Compiler, you'd write:
+## Custom fonts, mostly under control
 
-```tsx
-const ExpensiveList = React.memo(function ExpensiveList({ items }) {
-	const sortedItems = useMemo(
-		() => items.sort((a, b) => a.name.localeCompare(b.name)),
-		[items],
-	);
+System fonts are free and instant, and if you don't care about type they're the right answer. I wanted this site to look like something, so there's Satoshi for headings, Geist for text and Geist Mono for code.
 
-	const handleClick = useCallback((id) => {
-		console.log('clicked', id);
-	}, []);
-
-	return sortedItems.map((item) => (
-		<Item key={item.id} item={item} onClick={handleClick} />
-	));
-});
-```
-
-Now you write:
-
-```tsx
-function ExpensiveList({ items }) {
-	const sortedItems = items.sort((a, b) => a.name.localeCompare(b.name));
-
-	const handleClick = (id) => {
-		console.log('clicked', id);
-	};
-
-	return sortedItems.map((item) => (
-		<Item key={item.id} item={item} onClick={handleClick} />
-	));
-}
-```
-
-The compiler adds the memoization. You write cleaner code.
-
-This isn't magic—the compiler follows strict rules about what it can optimize. But for most components, it does the right thing. I removed every `useMemo` and `useCallback` from the codebase after enabling it.
-
-## Code Splitting with Lazy Loading
-
-Every route loads its own JavaScript bundle. The home page doesn't download code for the terminal. The blog doesn't download project page code.
-
-React's `lazy` function handles this:
-
-```typescript
-import { lazy } from 'react';
-
-const HomePage = lazy(() => import('./pages/+Page'));
-const BlogPage = lazy(() => import('./pages/blog/+Page'));
-const ProjectPage = lazy(() => import('./pages/project/[slug]/+Page'));
-```
-
-When someone navigates to `/blog`, only then does the browser fetch the blog bundle.
-
-### Preloading for Instant Navigation
-
-Lazy loading has a downside: there's a delay on first navigation while the bundle downloads. We fix this with preloading on hover.
-
-The trick is wrapping `lazy` to expose the import function:
-
-```typescript
-export type PreloadableComponent<T extends ComponentType<any>> =
-	LazyExoticComponent<T> & { preload: () => Promise<{ default: T }> };
-
-export function lazyWithPreload<T extends ComponentType<any>>(
-	importFn: () => Promise<{ default: T }>,
-): PreloadableComponent<T> {
-	const LazyComponent = lazy(importFn) as PreloadableComponent<T>;
-	LazyComponent.preload = importFn;
-	return LazyComponent;
-}
-```
-
-Now routes can be preloaded:
-
-```typescript
-export const routes: Route[] = [
-	{
-		path: '/',
-		component: lazyWithPreload(() => import('./pages/+Page')),
-	},
-	{
-		path: '/blog',
-		component: lazyWithPreload(() => import('./pages/blog/+Page')),
-	},
-	// ...
-];
-```
-
-When a user hovers over a link, we call `component.preload()`:
-
-```typescript
-const handleMouseEnter = () => {
-	const route = routes.find((r) => matchPath(r.path, to));
-	if (route?.component?.preload) {
-		route.component.preload();
-	}
-};
-```
-
-By the time they click, the bundle is already cached. Navigation feels instant.
-
-## Module Preloading at Build Time
-
-Hover-based preloading works for navigation. But what about the initial page load?
-
-The browser needs to download the main bundle, parse it, discover its imports, download those, parse those, discover more imports... This waterfall kills performance.
-
-The fix: `<link rel="modulepreload">` tags tell the browser to fetch modules before they're needed. Instead of discovering imports at runtime, we declare them upfront.
-
-The SSG script generates these automatically:
-
-```typescript
-function getModulePreloads(
-	path: string,
-	manifest: Manifest,
-	routeMappings: RouteMapping[],
-): string[] {
-	const preloads = new Set<string>();
-
-	const route = findRouteSource(path, routeMappings);
-	if (!route) return [];
-
-	// Recursively collect all imports
-	function collectImports(key: string, visited = new Set<string>()) {
-		if (visited.has(key)) return;
-		visited.add(key);
-
-		const entry = manifest[key];
-		if (!entry) return;
-
-		if (!entry.isEntry) {
-			preloads.add(entry.file);
-		}
-
-		if (entry.imports) {
-			for (const imp of entry.imports) {
-				collectImports(imp, visited);
-			}
-		}
-	}
-
-	collectImports(route.source);
-
-	// Also preload content (MDX files for project/blog pages)
-	if (route.contentSource) {
-		collectImports(route.contentSource);
-	}
-
-	return [...preloads];
-}
-```
-
-Vite's manifest tells us the dependency graph. For each page, we walk the graph and collect every module that page needs. Then inject them as preload tags:
-
-```typescript
-function generateHeadTags(modules: string[], stylesheets: string[]): string {
-	const cssLinks = stylesheets
-		.map((file) => `<link rel="stylesheet" href="/${file}">`)
-		.join('\n\t');
-	const modulePreloads = modules
-		.map((file) => `<link rel="modulepreload" href="/${file}">`)
-		.join('\n\t');
-
-	return [cssLinks, modulePreloads].filter(Boolean).join('\n\t');
-}
-```
-
-The result: every pre-rendered page has `<link rel="modulepreload">` tags for its dependencies. The browser fetches everything in parallel instead of waterfalling.
-
-## Vite's Build Optimization
-
-Vite 7 handles the heavy lifting at build time:
-
-```typescript
-export default defineConfig({
-	build: {
-		minify: true, // Terser by default
-	},
-	environments: {
-		client: {
-			build: {
-				outDir: 'dist/client',
-				manifest: true,
-			},
-		},
-		ssr: {
-			build: {
-				outDir: 'dist/server',
-				ssr: true,
-			},
-		},
-		ssg: {
-			build: {
-				outDir: 'dist/ssg',
-				ssr: true,
-			},
-		},
-	},
-});
-```
-
-What Vite does automatically:
-
-- **Tree shaking**: Dead code elimination. Unused exports get stripped.
-- **Minification**: Variable renaming, whitespace removal, constant folding.
-- **Chunk splitting**: Shared dependencies get extracted into common chunks.
-- **Asset hashing**: Content-based filenames for cache invalidation.
-- **CSS extraction**: Styles pulled into separate files for parallel loading.
-
-The manifest generated by `manifest: true` powers the module preloading. It maps source files to their built outputs and dependencies.
-
-## No Custom Fonts
-
-The fastest font is the one you don't load.
-
-System fonts are already on the user's device. No network request, no flash of invisible text, no layout shift when fonts swap.
+To keep that from hurting, I host the files myself, which saves a connection to someone else's server. They're variable fonts, so one file covers every weight. They're preloaded, and the CSS uses `font-display: swap`:
 
 ```css
-font-family:
-	-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-	Arial, sans-serif;
-```
-
-Tailwind's default font stack handles this. Every user sees their system's native font—clean, fast, and familiar.
-
-If you need custom fonts, at minimum:
-
-- Use `font-display: swap` to show text immediately
-- Preload the font file with `<link rel="preload" as="font">`
-- Subset the font to only include characters you use
-- Self-host instead of Google Fonts to avoid the extra DNS lookup
-
-For a portfolio, system fonts are fine. Save the font loading complexity for when branding demands it.
-
-## Cloudflare's Edge Caching
-
-Static assets live on Cloudflare's CDN. The configuration in `wrangler.jsonc`:
-
-```jsonc
-{
-	"assets": {
-		"directory": "./dist/static",
-		"not_found_handling": "404-page",
-	},
+@font-face {
+	font-family: 'Geist';
+	src: url('/fonts/Geist[wght].woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
 }
 ```
 
-Cloudflare serves these files from 300+ edge locations. A visitor in Tokyo gets assets from Tokyo, not Virginia.
+With `swap` you can read the page in a fallback font right away, and the real one drops in when it arrives.
 
-Asset filenames include content hashes (`main-abc123.js`), so they can be cached forever:
+There's an obvious problem left, though. I preload all six files, italics included, and together they're about 380KB. That's more than all the JavaScript on a blog post. Most pages barely use italics, so those shouldn't be preloaded at all.
 
+## The React Compiler
+
+[React Compiler](https://react.dev/learn/react-compiler) adds memoization to your components at build time. It's one line of config:
+
+```typescript
+react({
+	babel: {
+		plugins: ['babel-plugin-react-compiler'],
+	},
+}),
 ```
-Cache-Control: public, max-age=31536000, immutable
+
+I like it, because I can write components without stopping to think about `useMemo`. I haven't gone back and removed the ones I'd already written in the router and the analytics code.
+
+Did it make this site faster? I doubt you could measure it. There isn't much here that re-renders. It made the code nicer to write, and that's enough of a reason to keep it.
+
+## Caching, which I assumed was handled
+
+Vite puts a hash in every asset's file name, like `entry-client-DjX_quVk.js`. If the contents change, the name changes, so a browser could keep its copy forever.
+
+Cloudflare doesn't know that. By default, Workers sends this with every static file:
+
+```text
+Cache-Control: public, max-age=0, must-revalidate
 ```
 
-HTML files get shorter caches since they change on deploy:
+So on a repeat visit the browser checks every file again. The answer is usually a tiny "304 Not Modified," which is why it's easy to miss, but each one is still a round trip that didn't need to happen.
 
+The fix is a file called `_headers` next to the static output:
+
+```text
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
-Cache-Control: public, max-age=3600
-```
 
-The Worker only runs for `/api/*` routes. Everything else is served directly from the CDN—no cold starts, no compute, just cached bytes.
+It should only cover the hashed files. If you do that to your HTML, people get stuck on an old version of your site.
 
-## Measuring What Matters
+## If you only do two things
 
-We built analytics in [Part 7](/blog/building-portfolio-part-7-analytics) that track real user Web Vitals. This is crucial—Lighthouse scores are synthetic. Real users on real devices on real networks tell the actual story.
+Render your pages ahead of time and split your JavaScript by route. Everything else here is small by comparison.
 
-Key metrics to watch:
+Then measure with real visitors. My Lighthouse score dropped from 100 to 98 after some analytics and font changes, and if that were my only number I'd have been tempted to chase it. The field numbers were still well inside "good."
 
-- **LCP distribution**: What percentage of page loads are "good" (under 2.5s)?
-- **LCP by page**: Are some pages slower than others?
-- **LCP by device**: Mobile often has worse LCP than desktop.
-- **INP after interactions**: Does clicking things feel responsive?
-
-The Grafana dashboards from Part 7 visualize this. When you deploy a change, you can see if Web Vitals regress.
-
-## What Actually Moved the Needle
-
-In order of impact:
-
-1. **Static Site Generation**: Pre-rendered HTML means no waiting for JavaScript to render content. LCP happens as soon as HTML loads.
-
-2. **Module preloading**: Eliminated the import waterfall. Time-to-interactive dropped significantly.
-
-3. **Code splitting**: Initial bundle went from ~200KB to ~60KB. Less JavaScript means faster parsing.
-
-4. **Edge hosting**: TTFB under 50ms for most users. CDN placement matters.
-
-5. **React Compiler**: Probably minimal impact for this site, but it let me write cleaner code without worrying about unnecessary re-renders.
-
-## What I'd Add for Larger Sites
-
-This portfolio is simple. For production applications:
-
-- **Image optimization**: Use `<picture>` with WebP/AVIF, responsive `srcset`, lazy loading. Consider Cloudflare Images for on-the-fly resizing.
-
-- **Critical CSS inlining**: Extract above-the-fold CSS and inline it in the HTML. Avoid the render-blocking stylesheet request.
-
-- **Service worker**: Cache static assets for offline access and instant repeat visits.
-
-- **Bundle analysis**: Regularly audit bundle size. `npx vite-bundle-visualizer` shows what's taking space.
-
-- **Performance budgets**: CI checks that fail if bundle size exceeds a threshold.
-
-## The Results
-
-Current Lighthouse scores (mobile):
-
-- **Performance**: 98
-- **Accessibility**: 100
-- **Best Practices**: 100
-- **SEO**: 100
-
-Real user metrics (p75):
-
-- **LCP**: ~881ms
-- **INP**: ~31.2ms
-- **CLS**: ~0.021
-
-These numbers are achievable because the site is fundamentally simple: pre-rendered HTML, minimal JavaScript, fast hosting. No amount of optimization saves a poorly architected site. The real performance work happened in Parts [3](/blog/building-portfolio-part-3-ssg) and [5](/blog/building-portfolio-part-5-hosting)—SSG and edge hosting are the foundation. Everything in this post is polish on top of those decisions.
-
----
+[Part 9](/blog/building-portfolio-part-9-lessons) is the last one: whether any of this was worth doing.

@@ -1,11 +1,11 @@
-import ogImage from 'virtual:og-image?title=Building a Custom React Router&description=How to build a custom React router from scratch with file-based route discovery, pattern matching, lazy loading, and the ViewTransition API.&tags=React,Router,ViewTransitions&type=blog&seriesPart=2&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=A Custom React Router in 650 Lines&description=File-based routes, hover prefetching and page transitions, without a routing library.&tags=React,Router,ViewTransitions&type=blog&seriesPart=2&seriesTotalParts=9';
 import { Tree } from '@/lib/components/ui/Tree';
 
 export const metadata = {
 	slug: 'building-portfolio-part-2-router',
-	title: 'Building a Custom React Router',
+	title: 'A Custom React Router in 650 Lines',
 	description:
-		'How to build a custom React router from scratch with file-based route discovery, pattern matching, lazy loading, and the ViewTransition API.',
+		'File-based routes, lazy loading, hover prefetching and page transitions in a custom React router, and an honest list of what it leaves out.',
 	tags: ['React', 'Router', 'ViewTransitions'],
 	publishedAt: '2025-12-16T09:00:00.000Z',
 	featuredImage: ogImage,
@@ -18,77 +18,22 @@ export const metadata = {
 	},
 };
 
-_Part 2 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+Click a link on this site and the page fades into the next one without a reload. Click a post on the [blog page](/blog) and its card grows into the article. There's no routing library behind that, only about 650 lines of TypeScript, types included.
 
----
+I wrote it because I wanted to know how routing works. The size is a nice bonus: the router is about 2KB gzipped. Bundled the same way, React Router v7 comes to around 33KB. This site has five kinds of page, so I wasn't going to use most of that.
 
-Routing is one of those things that seems simple until you actually build it.
+## The file system is the route table
 
-In [Part 1](/blog/building-portfolio-part-1-why), I mentioned that using `useRouter` for years without understanding what happens underneath left gaps in my knowledge. Building a router from scratch filled those gaps—and taught me that most of what React Router does, I don't need.
-
-## Why Not Just Use React Router?
-
-React Router is battle-tested and handles edge cases I'll never encounter. So why reinvent the wheel?
-
-1. **Bundle size**: React Router v7 is ~15KB minified. My router is under 2KB. For a portfolio with five routes, that delta matters.
-2. **ViewTransition API**: I wanted first-class support for the new ViewTransition API, not a plugin or workaround.
-3. **Lazy loading control**: I wanted to see exactly how code splitting works with routes, not trust a framework to handle it.
-
-The real answer? I wanted to understand how routing actually works. The bundle savings are a bonus.
-
-## File-Based Route Discovery
-
-Before diving into the router itself, here's how routes are defined. Instead of manually maintaining an array of route objects, I use Vite's `import.meta.glob` to auto-discover pages from the filesystem—heavily inspired by SvelteKit's routing conventions:
-
-```typescript
-// src/routes.ts
-import type { Route } from './lib/router';
-import { lazyWithPreload } from './lib/router';
-import { PageOptions } from './lib/router/types';
-
-// Eagerly load +Page.options.ts
-const optionImports = import.meta.glob<PageOptions>(
-	'./pages/**/+Page.options.{ts,tsx}',
-	{ eager: true },
-);
-
-// Lazily load +Page.tsx components with preload capability
-const pageImports = import.meta.glob<{ default: React.ComponentType<any> }>(
-	'./pages/**/+Page.tsx',
-	{ eager: false },
-);
-
-export const routes: Route[] = Object.entries(pageImports)
-	.map(([path, module]) => {
-		let optionsPath = path.replace('+Page.tsx', '+Page.options.ts');
-		let options = optionImports[optionsPath] || {};
-
-		const routePath = path.replace('./pages', '').replace('+Page.tsx', '');
-
-		return {
-			...options,
-			path: routePath === '/404/' ? '*' : routePath,
-			component: lazyWithPreload(module),
-		};
-	})
-	.sort((a, b) => {
-		// Ensure catch-all route is last
-		if (a.path === '*') return 1;
-		if (b.path === '*') return -1;
-		return 0;
-	});
-```
-
-The file structure determines the routes:
+I borrowed this part from SvelteKit. Any folder in `src/pages` with a `+Page.tsx` in it is a route:
 
 <Tree
 	root="src/pages"
 	items={[
 		{ name: '+Page.tsx', description: '/' },
-		{ name: '+Page.options.ts', description: 'Route options for /' },
+		{ name: '+Page.options.ts', description: 'title, description, etc.' },
 		{
 			name: '404',
-			children: [{ name: '+Page.tsx', description: '* (catch-all)' }],
+			children: [{ name: '+Page.tsx', description: 'everything else' }],
 		},
 		{
 			name: 'blog',
@@ -119,61 +64,63 @@ The file structure determines the routes:
 	]}
 />
 
-## Route Options
-
-Each route can have an accompanying `+Page.options.ts` file that exports metadata, loaders, and entry points:
+Vite's `import.meta.glob` does the discovery. Page components load lazily. The small options files load up front, because the router needs titles and metadata right away:
 
 ```typescript
-// src/pages/+Page.options.ts
-import { RouteMeta } from '@/lib/router';
+// src/routes.ts
+const optionImports = import.meta.glob<PageOptions>(
+	'./pages/**/+Page.options.{ts,tsx}',
+	{ eager: true },
+);
 
-export const meta: RouteMeta = {
-	title: 'Adam Grady | Senior Software Engineer',
-	description: 'Experienced Software Engineer...',
-	sitemapPriority: 1.0,
-};
+const pageImports = import.meta.glob<{ default: React.ComponentType<any> }>(
+	'./pages/**/+Page.tsx',
+);
+
+export const routes = Object.entries(pageImports).map(([file, load]) => {
+	const routePath = file.replace('./pages', '').replace('+Page.tsx', '');
+	const options =
+		optionImports[file.replace('+Page.tsx', '+Page.options.ts')] ?? {};
+
+	return {
+		...options,
+		path: routePath === '/404/' ? '*' : routePath,
+		component: lazyWithPreload(load),
+	};
+});
 ```
 
-For dynamic routes, `meta` can be a function that computes values from params:
+Adding a page means adding a folder. I don't have a list of routes to keep in sync.
+
+An options file can export three things: `meta` for the head tags, `load` for data, and `entries` for the static build. This is the one for blog posts, slightly trimmed:
 
 ```typescript
 // src/pages/blog/[slug]/+Page.options.ts
-import {
-	getBlogPostMeta,
-	blogPosts,
-	loadBlogPostContent,
-} from '@/content/blog';
-
 export const meta = (params) => getBlogPostMeta(params.slug);
 
 export const load = async ({ params }) => {
-	return await loadBlogPostContent(params.slug);
+	const post = await loadBlogPostContent(params.slug);
+	return { post, ...getAdjacentSeriesPosts(post) };
 };
 
-export const entries = () => blogPosts.map((post) => `/blog/${post.slug}`);
+export const entries = () =>
+	blogPosts.map((post) => ({
+		path: `/blog/${post.slug}`,
+		params: { slug: post.slug },
+	}));
 ```
 
-A few things to notice:
+`entries` tells the static site generator which slugs exist. That comes up again in [Part 3](/blog/building-portfolio-part-3-ssg).
 
-- **Options are eagerly loaded**: They're small and needed immediately for routing decisions.
-- **Components are lazy**: The actual page code only loads when the route matches.
-- **Dynamic routes use `[param]` folders**: Similar to Next.js/SvelteKit convention.
-- **`entries()` for dynamic routes**: Returns all possible paths for SSG pre-rendering.
-- **Catch-all with `/404/`**: The 404 folder is special-cased to the `*` pattern.
+## Matching a URL
 
-## Pattern Matching
-
-The heart of any router is matching a URL path against a route pattern. Since the file structure uses `[param]` folders for dynamic segments, the matcher checks for brackets:
+This sounds like the hard part. It's one loop:
 
 ```typescript
-function matchPath(pattern: string, path: string): MatchResult {
-	// Handle catch-all (404 folder becomes * route)
-	if (pattern === '*') return { matched: true, params: {} };
-
+export function matchPath(pattern: string, path: string): MatchResult {
 	const patternParts = pattern.split('/').filter(Boolean);
 	const pathParts = path.split('/').filter(Boolean);
 
-	// Different lengths can't match
 	if (patternParts.length !== pathParts.length) {
 		return { matched: false, params: {} };
 	}
@@ -185,10 +132,8 @@ function matchPath(pattern: string, path: string): MatchResult {
 		const pathPart = pathParts[i];
 
 		if (patternPart.startsWith('[') && patternPart.endsWith(']')) {
-			// Dynamic segment - extract param name from brackets
 			params[patternPart.slice(1, -1)] = pathPart;
 		} else if (patternPart !== pathPart) {
-			// Static segment doesn't match
 			return { matched: false, params: {} };
 		}
 	}
@@ -197,353 +142,101 @@ function matchPath(pattern: string, path: string): MatchResult {
 }
 ```
 
-This handles:
+Split both sides on slashes, compare them piece by piece, and keep whatever lines up with a `[bracket]`. `/project/[slug]/` against `/project/portfolio` gives you `{ slug: 'portfolio' }`. If nothing matches, the router renders the `*` route, which is the 404 page.
 
-- Static routes: `/blog/` matches `/blog`
-- Dynamic routes: `/project/[slug]/` matches `/project/portfolio` with `{ slug: 'portfolio' }`
-- Catch-all: `*` matches anything (mapped from the `/404/` folder)
+It can't do optional segments or wildcards in the middle of a path. I haven't needed either.
 
-What it doesn't handle (and I don't need): optional segments, wildcards in the middle of routes, or query string parsing. Those would be easy to add, but why add code I won't use?
+## Navigating without a flash
 
-## Lazy Loading and Bundle Splitting
-
-This is where things get interesting. Every route component is wrapped in `lazy()`:
+When you click a link, the router updates the URL and then the React state. The state update goes inside `startTransition`:
 
 ```typescript
-component: lazy(() => import('./pages/project/[slug]/+Page'));
-```
+window.history.pushState({}, '', to);
 
-When Vite builds the app, it sees these dynamic imports and creates separate chunks. The result:
-
-<Tree
-	root="dist"
-	items={[
-		{
-			name: 'assets',
-			children: [
-				{ name: 'index-[hash].js', description: 'Core app (~50KB)' },
-				{ name: '+Page-[hash].js', description: 'Home page' },
-				{ name: '+Page-[hash].js', description: 'Blog list' },
-				{ name: '+Page-[hash].js', description: 'Blog post' },
-				{ name: '+Page-[hash].js', description: 'Project page' },
-				{ name: '+Page-[hash].js', description: 'Terminal' },
-			],
-		},
-	]}
-/>
-
-When a user lands on the home page, they download the core bundle plus the home page chunk. Navigate to a project? That chunk loads on demand. The user never downloads code for pages they don't visit.
-
-The `Router` component wraps lazy components in `Suspense`:
-
-```tsx
-export function Router({ fallback }: RouterProps) {
-	const { matchedRoute } = useRouter();
-	const Component = matchedRoute.component;
-
-	return (
-		<ViewTransition>
-			<Suspense fallback={fallback ?? <LoadingFallback />}>
-				<Component />
-			</Suspense>
-		</ViewTransition>
-	);
-}
-```
-
-`Suspense` catches the promise thrown by the lazy component and shows a fallback while the chunk loads. On fast connections, users rarely see the fallback. On slow connections, they see a loading indicator instead of a blank screen.
-
-## Navigation with startTransition
-
-React 19's `startTransition` is the secret sauce for smooth navigation. Here's the navigate function:
-
-```typescript
-const navigate = useCallback(
-	(to: string) => {
-		const { path: newPath, hash: newHash } = parseUrl(to);
-
-		if (to.startsWith('#') || newPath === path) {
-			// Hash-only navigation - just scroll
-			window.history.pushState({}, '', to);
-			scrollToHash(newHash);
-			return;
-		}
-
-		// Update browser history
-		window.history.pushState({}, '', to);
-
-		// Wrap state updates in startTransition
-		startTransition(() => {
-			setPath(newPath);
-			setHash(newHash);
-			// Find and set the matched route...
-		});
-
-		// Scroll to top or hash
-		if (newHash) {
-			requestAnimationFrame(() => scrollToHash(newHash));
-		} else {
-			window.scrollTo(0, 0);
-		}
-	},
-	[routes, path],
-);
-```
-
-Why `startTransition`? Without it, clicking a link would immediately update state, potentially causing a flash of loading state before the new route's component loads. With `startTransition`, React keeps showing the current page until the new content is ready—or until the transition takes too long, at which point it shows the Suspense fallback.
-
-The user experience: click a link, see a brief transition animation (thanks to ViewTransition), and the new page appears. No loading spinners for fast navigations.
-
-## ViewTransition API
-
-The ViewTransition API is relatively new, but it's a game-changer for SPA navigation. React 19.3 includes a `<ViewTransition>` component that hooks into this API:
-
-```tsx
-return (
-	<ViewTransition>
-		<Suspense fallback={fallback}>
-			<Component />
-		</Suspense>
-	</ViewTransition>
-);
-```
-
-When the route changes, the browser:
-
-1. Screenshots the current state
-2. Renders the new state
-3. Crossfades between them
-
-The default transition is a simple fade, but you can customize it with CSS:
-
-```css
-::view-transition-old(root) {
-	animation: fade-out 150ms ease-out;
-}
-
-::view-transition-new(root) {
-	animation: fade-in 150ms ease-in;
-}
-```
-
-For browsers that don't support ViewTransition yet, it degrades gracefully—navigation still works, just without the animation.
-
-## Hash Navigation
-
-Hash links (`#section`) need special handling. They shouldn't trigger a full navigation—just scroll to the element:
-
-```typescript
-function scrollToHash(hash: string) {
-	if (!hash) return;
-	const id = hash.replace('#', '');
-	const element = document.getElementById(id);
-	if (element) {
-		element.scrollIntoView({ behavior: 'smooth' });
-	}
-}
-```
-
-The navigate function checks if the destination is hash-only or same-page:
-
-```typescript
-const isHashOnly = to.startsWith('#');
-const isSamePage = newPath === path || newPath === '';
-
-if (isHashOnly || isSamePage) {
-	window.history.pushState({}, '', to);
+startTransition(() => {
+	setPath(newPath);
 	setHash(newHash);
-	scrollToHash(newHash);
-	return; // Don't trigger route change
-}
+	setMatchedRoute(route);
+	setParams(result.params);
+});
 ```
 
-This means `/blog/some-post#conclusion` navigates to the blog post, then scrolls to the conclusion. And clicking `#conclusion` from that page just scrolls—no re-render.
+Every page is a lazy component inside `<Suspense>`. Without `startTransition`, React would swap the current page for the loading fallback while the next chunk downloads. With it, React leaves the current page up until the new one is ready. On a decent connection you never see the word "Loading."
 
-## The Link Component
-
-A router isn't complete without a `Link` component that intercepts clicks:
+That call does a second job. React's [`<ViewTransition>`](https://react.dev/reference/react/ViewTransition) component only animates updates that happen inside a transition, so wrapping the router's output is enough to get the crossfade:
 
 ```tsx
-export function Link({ to, children, onClick, ...props }: LinkProps) {
-	const { navigate, prefetch } = useRouter();
+<ViewTransition>
+	<Suspense fallback={<LoadingFallback />}>
+		<Component />
+	</Suspense>
+</ViewTransition>
+```
 
-	const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
-		// Allow default for modifier keys (open in new tab, etc.)
-		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-			return;
-		}
+The card that grows into an article uses the same component with a name. The card on the blog page and the article on the post page both render this:
 
-		e.preventDefault();
-		onClick?.(e);
-		navigate(to);
-	};
+```tsx
+<ViewTransition name={`blog-${post.slug}`}>
+```
 
-	const handleMouseEnter = () => {
-		prefetch(to);
-	};
+When one disappears and the other appears in the same transition, the browser morphs between them. I wrote no animation code for that. In browsers without the View Transitions API, the page just changes.
 
-	return (
-		<a
-			href={to}
-			onClick={handleClick}
-			onMouseEnter={handleMouseEnter}
-			{...props}
-		>
-			{children}
-		</a>
-	);
+The catch is that `<ViewTransition>` only ships in React's canary channel. I pin an exact `19.3.0-canary` build, which I'm fine with here and wouldn't suggest at work.
+
+## Links that are still links
+
+`<Link>` renders a normal `<a href>` and only steps in for a plain left click:
+
+```tsx
+const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
+	if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+		return;
+	}
+
+	e.preventDefault();
+	onClick?.(e);
+	navigate(to);
+};
+```
+
+Cmd-click still opens a new tab, the right-click menu still works, and search engines see a real URL. If the JavaScript never loads, links do what links have always done, because every page also exists as a static HTML file.
+
+Hash links needed their own branch. If the path hasn't changed, the router updates the URL and scrolls to the element, and the route stays as it is.
+
+## Loading the next page before you click
+
+Lazy pages mean a download on first visit. To hide it, `<Link>` starts that download on hover.
+
+`React.lazy` doesn't give you a way to trigger the import yourself, so I wrap it and hang the import function off the result:
+
+```typescript
+export function lazyWithPreload<T extends ComponentType<any>>(
+	importFn: () => Promise<{ default: T }>,
+): PreloadableComponent<T> {
+	const LazyComponent = lazy(importFn) as PreloadableComponent<T>;
+	LazyComponent.preload = importFn;
+	return LazyComponent;
 }
 ```
 
-The important detail: we still render an `<a>` tag with a real `href`. This means:
-
-- Right-click → "Open in new tab" works
-- Cmd/Ctrl+click opens a new tab
-- The link is crawlable by search engines
-- If JavaScript fails to load, the link still works
-
-Progressive enhancement for free.
-
-## Prefetching on Hover
-
-Notice the `onMouseEnter` handler above? That's route prefetching. When a user hovers over a link, we start loading the target route's code before they click.
+On `mouseenter`, the router finds the matching route and calls `component.preload()`. If the route has a `load` function, it calls that too and caches the promise:
 
 ```typescript
-const prefetchedPaths = useRef(new Set<string>());
+component.preload();
 
-const prefetch = useCallback(
-	(to: string) => {
-		// Skip external URLs and hash-only links
-		if (to.startsWith('http://') || to.startsWith('https://')) return;
-		if (to.startsWith('#')) return;
-
-		const { path: targetPath } = parseUrl(to);
-		if (prefetchedPaths.current.has(targetPath)) return;
-
-		for (const route of routes) {
-			const result = matchPath(route.path, targetPath);
-			if (result.matched) {
-				prefetchedPaths.current.add(targetPath);
-
-				// Prefetch the lazy component
-				const component = route.component as any;
-				if (typeof component.preload === 'function') {
-					component.preload();
-				}
-				break;
-			}
-		}
-	},
-	[routes],
-);
-```
-
-The magic is in `component.preload()`. When you wrap a component with `React.lazy()`, the resulting object has a `preload` method that triggers the dynamic import without rendering the component. The browser fetches the chunk, and by the time the user clicks, it's already cached.
-
-Routes can also define a `loader` function for data fetching. If present, prefetch calls the loader and caches the promise:
-
-```typescript
-// In the route definition
-{
-  path: '/blog/:slug',
-  component: lazy(() => import('./pages/blog/[slug]/+Page')),
-  loader: async ({ params }) => {
-    return fetchBlogPost(params.slug);
-  },
-}
-
-// In the prefetch function
-if (typeof route.loader === 'function') {
-  const loaderPromise = route.loader({ params: result.params });
-  loaderCache.current.set(targetPath, loaderPromise);
+if (typeof route.load === 'function') {
+	loaderCache.current.set(targetPath, route.load({ params: result.params }));
 }
 ```
 
-The component can then read from the cache when it renders. Data and code load in parallel during hover, so navigation feels instant.
+The page reads the cached promise with React's `use()` hook when it renders. For a blog post, the page code and the post itself are both on their way before you've finished clicking.
 
-This is the kind of optimization that frameworks like Next.js do automatically. Building it yourself takes about 30 lines of code and gives you complete control over when and what to prefetch.
+Phones don't have hover, so there you wait for the download after you tap. Prefetching links as they scroll into view would fix that. I haven't done it.
 
-## SSG Hydration
+## What I left out
 
-When the page is pre-rendered (covered in [Part 3](/blog/building-portfolio-part-3-ssg)), the router needs to know the initial path. The `RouterProvider` accepts an `initialPath` prop:
+There are no nested layouts, no route guards, and no scroll restoration beyond what the browser does. Params are plain strings, so a typo in `params.slgu` is mine to find. If I needed those things I'd use [TanStack Router](https://tanstack.com/router/latest) for the types, or React Router for everything else.
 
-```typescript
-export function RouterProvider({
-	children,
-	initialPath,
-	initialParams = {},
-	routes,
-}: RouterProviderProps) {
-	const [path, setPath] = useState(() => {
-		if (initialPath) return parseUrl(initialPath).path;
-		if (typeof window !== 'undefined') {
-			return window.location.pathname;
-		}
-		return '/';
-	});
-	// ...
-}
-```
+If all you want is something small, try [Wouter](https://github.com/molefrog/wouter). It's about 3KB gzipped and somebody else maintains it. It would have been a reasonable choice here too, if I hadn't wanted to build the thing.
 
-During SSG, we pass the path being rendered. During hydration, the client picks up `window.location.pathname`. The two should match—if they don't, you've got a hydration mismatch bug.
-
-## Browser History
-
-The router also handles the back/forward buttons:
-
-```typescript
-useLayoutEffect(() => {
-	const handlePopState = () => {
-		const newPath = window.location.pathname;
-		const newHash = window.location.hash;
-
-		startTransition(() => {
-			setPath(newPath);
-			setHash(newHash);
-			// Match route and update state...
-		});
-
-		if (newHash) {
-			scrollToHash(newHash);
-		}
-	};
-
-	window.addEventListener('popstate', handlePopState);
-	return () => window.removeEventListener('popstate', handlePopState);
-}, [routes]);
-```
-
-`popstate` fires when the user clicks back/forward. We read the new path from `window.location` and update state accordingly. Same `startTransition` treatment for smooth transitions.
-
-Why `useLayoutEffect` instead of `useEffect`? When the browser fires `popstate`, it updates `window.location` synchronously. With `useEffect`, there's a gap between the URL changing and React processing the route—the user might see the old page with the new URL for a frame. `useLayoutEffect` runs before the browser paints, ensuring the event listener is attached immediately and state updates happen before any visual inconsistency can appear.
-
-## What I'd Add for a Larger App
-
-This router is purpose-built for a portfolio. For a larger application, I'd consider:
-
-- **Scroll restoration**: Remember scroll position when navigating back
-- **Nested routes**: Child routes that render within parent layouts
-- **Route guards**: Redirect unauthenticated users, etc.
-
-None of these are hard to add. But I don't need them, so they don't exist. That's the point.
-
-## Alternatives I Considered
-
-**React Router v7**: The obvious choice. Excellent documentation, huge community, handles every edge case. But it's 8x the size of what I built, and I'd use maybe 10% of its features.
-
-**TanStack Router**: Type-safe routing with great DevTools. Impressive engineering. Also more than I need, and the learning curve felt steep for such a simple use case.
-
-**Wouter**: A minimal React router at ~1.5KB. Honestly, this would have been a reasonable choice. I went custom because I wanted the learning experience and tight ViewTransition integration.
-
-## The Full Picture
-
-The complete router is about 250 lines of TypeScript across four files:
-
-- `types.ts` - Type definitions
-- `context.tsx` - RouterProvider and hooks
-- `Router.tsx` - The Router component with Suspense/ViewTransition
-- `Link.tsx` - The Link component
-
-That's it. No build plugins, no babel transforms, no special file naming conventions beyond folder structure. Just React components and the History API.
-
----
+Next is [the static site generator](/blog/building-portfolio-part-3-ssg), which uses these same routes to write every page to disk.

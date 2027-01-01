@@ -1,10 +1,10 @@
-import ogImage from 'virtual:og-image?title=AI Chat with Streaming&description=Building a per-project AI chat feature with Cloudflare Workers AI, Server-Sent Events streaming, and prompt engineering for focused responses.&tags=AI,Streaming,SSE&type=blog&seriesPart=6&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=An AI Chat That Only Knows My Projects&description=The prompt, the streaming and the logging behind the chat on my project cards.&tags=AI,Streaming,SSE&type=blog&seriesPart=6&seriesTotalParts=9';
 
 export const metadata = {
 	slug: 'building-portfolio-part-6-ai-chat',
-	title: 'AI Chat with Streaming',
+	title: 'An AI Chat That Only Knows My Projects',
 	description:
-		'Building a per-project AI chat feature with Cloudflare Workers AI, Server-Sent Events streaming, and prompt engineering for focused responses.',
+		'How the chat on my project cards works: a strict system prompt, streaming over plain HTTP, and logging a response without slowing it down.',
 	tags: ['AI', 'Streaming', 'SSE'],
 	publishedAt: '2025-12-16T13:00:00.000Z',
 	featuredImage: ogImage,
@@ -17,55 +17,44 @@ export const metadata = {
 	},
 };
 
-_Part 6 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+Every project on [my home page](/) has a chat button. Ask it why I picked Firebase or what the hard part was, and it answers as me, based on what I wrote about that project. Ask it for a pancake recipe and it's supposed to refuse.
 
----
+The code was the easy half. Getting it to refuse, and to stop rambling, took more tries than anything else here.
 
-AI chat features are everywhere now. Most implementations involve calling OpenAI's API and hoping for the best. I wanted something tighter: a chat that knows about my specific projects, streams responses in real-time, and tracks usage without external services.
+## The prompt
 
-The result is a per-project chat where visitors can ask questions about any project. The AI responds as me, with full context about the project's architecture, technologies, and challenges.
+This is the system prompt, lightly trimmed:
 
-## The Architecture
-
-The chat flows through three layers:
-
-1. **Client**: React hook managing messages, SSE parsing, and UI state
-2. **Worker**: Hono endpoint handling validation, AI calls, and analytics
-3. **AI**: Cloudflare Workers AI running Llama 4 at the edge
-
-All running on Cloudflare's infrastructure, so the AI inference happens in the same network as the Worker. No external API calls, no API keys to manage.
-
-## System Prompt Engineering
-
-The system prompt is where LLM behavior lives or dies. Here's what I landed on:
-
-```typescript
-const projectSystemPrompt = `You are Adam Grady, a Senior Software Engineer.
+```text
+You are Adam Grady, a Senior Software Engineer.
 You speak in first person about the provided project information.
 Be conversational and enthusiastic about your work.
 
 IMPORTANT RULES:
 - Be brief and direct. Give short, punchy answers (1-3 sentences when possible).
 - NEVER repeat or rephrase the user's question back to them.
-- NEVER start responses with phrases like "Great question!" or similar filler.
+- NEVER start responses with phrases like "Great question!"
 - Jump straight into the answer.
 - Use markdown formatting.
 - NEVER use emojis in your responses.
 
 CRITICAL - TOPIC BOUNDARIES:
 - You ONLY answer questions about THIS SPECIFIC PROJECT and my work on it.
-- If asked about ANYTHING else, respond with: "I can only discuss this project."
-- Do NOT demonstrate general knowledge outside this project context.
-- When uncertain if something is related, err on the side of declining.`;
+- If asked about ANYTHING else, respond with: "I can only discuss this
+  project. What would you like to know about it?"
+- Do NOT demonstrate general knowledge.
+- When uncertain if something is related, err on the side of declining.
 ```
 
-A few deliberate choices here:
+It reads like it was written by someone losing an argument, and it more or less was. Each rule is there to stop something. Left alone, the model likes to restate your question, compliment you for asking it, and then write four paragraphs.
 
-- **Brevity rules**: LLMs love to ramble. Explicit instructions to be brief cut response length by 60%.
-- **No question echoing**: "Great question! You asked about..." wastes tokens and feels robotic.
-- **Topic boundaries**: Without this, the model happily becomes a general-purpose assistant. I don't want visitors asking it to write code or explain quantum physics.
+The topic rules matter more. Without them I'd be hosting a free general-purpose chatbot that claims to be me. Giving it the exact sentence to refuse with is better than telling it to "politely decline," since there's less for it to improvise.
 
-The project context gets appended dynamically:
+None of this is a security boundary. Someone determined can probably talk it into the pancake recipe. The worst outcome is that my portfolio gives out a pancake recipe, so I've left it there.
+
+## What the model knows
+
+The project write-up goes into the prompt after the rules:
 
 ```typescript
 const systemMessage = {
@@ -75,244 +64,127 @@ const systemMessage = {
 Here is the project information:
 
 Title: ${project.title}
-Description: ${project.description}
 Technologies: ${project.technologies.join(', ')}
-Link: ${project.link ?? 'N/A'}
 Github: ${project.github ?? 'N/A'}
 Content: ${project.content}`,
 };
 ```
 
-That `project.content` is the full MDX content converted to markdown. More on that later.
+There's no vector database and no retrieval step. Each write-up is around a thousand words, which fits in the context window with plenty of room, so the model gets all of it every time.
 
-I could have used tools or retrieval-augmented generation, but for this use case, a well-crafted prompt with project context suffices.
+`project.content` needed some work, because my write-ups are MDX. By the time the Worker sees one, it's a React component. Models read Markdown well, so I wanted Markdown back.
 
-## Why SSE Over WebSockets
+At first I rendered the component to HTML and ran that through a library. I've since replaced that with a function that walks the React elements directly:
 
-For streaming LLM responses, you have two real options: WebSockets or Server-Sent Events.
+```typescript
+export function reactNodeToMarkdown(node: ReactNode): string {
+	// ...strings, numbers and arrays
+	const children = reactNodeToMarkdown(props.children);
 
-WebSockets give you bidirectional communication. SSE gives you server-to-client only. For chat, that's all you need—the client sends messages via POST, the server streams back.
-
-SSE wins here because:
-
-- **Simpler**: No connection handshake, just a long-lived HTTP response
-- **HTTP/2 native**: Multiplexes over existing connections
-- **Auto-reconnect**: Browsers handle reconnection automatically
-- **Firewall-friendly**: It's just HTTP
-
-The format is dead simple:
-
+	switch (type) {
+		case 'h2':
+			return `## ${children}\n\n`;
+		case 'strong':
+			return `**${children}**`;
+		case 'li':
+			return `- ${children}\n`;
+		// ...and so on
+	}
+}
 ```
-data: {"response":"Hello"}
 
-data: {"response":" world"}
+Markdown goes in, MDX turns it into React, and this turns it back into Markdown. It's a silly round trip, but the page and the chat always read from the same file.
+
+## Calling it
+
+```typescript
+const response = await c.env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
+	messages: [systemMessage, ...messages],
+	stream: true,
+	max_tokens: 512,
+	temperature: 0.3,
+	top_p: 0.9,
+});
+```
+
+The low temperature keeps it close to the source text. `max_tokens` is the backstop for when the "be brief" rule doesn't take.
+
+## Streaming
+
+With `stream: true`, the response arrives as server-sent events, which is text in this shape:
+
+```text
+data: {"response":"I picked"}
+
+data: {"response":" Firebase because"}
 
 data: [DONE]
 ```
 
-Each chunk is a line starting with `data:`, followed by JSON. The client accumulates these chunks to build the full response.
+People often reach for WebSockets here. I didn't need a two-way connection. The browser sends one request and reads one long response, and plain HTTP already does that.
 
-## Client-Side Stream Parsing
-
-The `useProjectChat` hook handles all the streaming complexity:
+Browsers have a built-in `EventSource` for server-sent events, but it only makes GET requests and I need to POST the conversation. So I read the stream by hand:
 
 ```typescript
-export function useProjectChat({
-	slug,
-	onStreamCompleted,
-}: UseProjectChatOptions) {
-	const [messages, setMessages] = useState<ChatMessage[]>(() =>
-		loadMessages(slug),
-	);
-	const [isLoading, setIsLoading] = useState(false);
-	const abortControllerRef = useRef<AbortController | null>(null);
+const reader = response.body.getReader();
+const decoder = new TextDecoder();
+let buffer = '';
 
-	const sendMessage = useCallback(
-		async (content: string) => {
-			// Cancel any existing request
-			abortControllerRef.current?.abort();
-			abortControllerRef.current = new AbortController();
+while (true) {
+	const { done, value } = await reader.read();
+	if (done) break;
 
-			const streamStartTime = Date.now();
-			let assistantContent = '';
+	buffer += decoder.decode(value, { stream: true });
+	const lines = buffer.split('\n');
+	buffer = lines.pop() || '';
 
-			const response = await fetch(`/api/chat/projects/${slug}`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					sessionId: getSessionId(),
-					messages: newMessages,
-				}),
-				signal: abortControllerRef.current.signal,
-			});
+	for (const line of lines) {
+		if (!line.startsWith('data: ')) continue;
+		const data = line.slice(6);
+		if (data === '[DONE]') continue;
 
-			// Add placeholder message
-			setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
-
-			// Process SSE stream
-			const reader = response.body.getReader();
-			const decoder = new TextDecoder();
-			let buffer = '';
-
-			while (true) {
-				const { done, value } = await reader.read();
-				if (done) break;
-
-				buffer += decoder.decode(value, { stream: true });
-				const lines = buffer.split('\n');
-				buffer = lines.pop() || ''; // Keep incomplete line in buffer
-
-				for (const line of lines) {
-					if (line.startsWith('data: ')) {
-						const data = line.slice(6);
-						if (data === '[DONE]') continue;
-
-						const parsed = JSON.parse(data);
-						if (parsed.response) {
-							assistantContent += parsed.response;
-							// Update message in place
-							setMessages((prev) => {
-								const updated = [...prev];
-								updated[updated.length - 1] = {
-									role: 'assistant',
-									content: assistantContent,
-								};
-								return updated;
-							});
-						}
-					}
-				}
-			}
-
-			onStreamCompleted?.(
-				assistantContent.length,
-				Date.now() - streamStartTime,
-			);
-		},
-		[slug, messages],
-	);
-
-	return { messages, sendMessage, isLoading };
+		const parsed = JSON.parse(data);
+		if (parsed.response) {
+			assistantContent += parsed.response;
+			// update the last message in state
+		}
+	}
 }
 ```
 
-The key insight: **buffer incomplete lines**. SSE chunks can arrive mid-line, so `lines.pop()` keeps the partial line for the next iteration.
+If you copy one thing from this post, make it `buffer = lines.pop()`. Network chunks don't line up with lines. Sooner or later one ends halfway through a piece of JSON, and if you try to parse it you get an error that only happens sometimes. Holding the last partial line until the next chunk arrives fixes it.
 
-The `AbortController` handles request cancellation. If someone navigates away or starts a new request, we abort the previous one cleanly.
+The hook also keeps an `AbortController`, so closing the chat in the middle of an answer cancels the request.
 
-## MDX to Markdown Conversion
+## Logging without slowing anyone down
 
-Projects are written in MDX, but the AI needs plain text. React components won't help an LLM understand your architecture.
+I wanted to know how long responses take and how many tokens they use. The token counts arrive inside the stream, so something on the server has to read all of it. I didn't want visitors waiting for that.
 
-The solution: render the MDX to HTML, then convert to markdown:
+Streams have a `tee()` method that splits one into two identical copies. One goes to the visitor and the Worker reads the other:
 
 ```typescript
-import { renderToString } from 'react-dom/server';
-import { NodeHtmlMarkdown } from 'node-html-markdown';
+function createLoggingStream(stream, db, analyticsData, ctx) {
+	const [clientStream, loggingStream] = stream.tee();
 
-const nhm = new NodeHtmlMarkdown();
+	ctx.waitUntil(
+		(async () => {
+			// read loggingStream to the end, collecting
+			// the text, token counts and time to first token
+			// ...
+			await db.prepare(`INSERT INTO events ...`).bind(/* ... */).run();
+		})(),
+	);
 
-function getProject(slug: string) {
-	const project = projects[slug];
-	if (!project) return;
-
-	return {
-		...project.metadata,
-		content: nhm.translate(renderToString(project.default())),
-	};
+	return clientStream;
 }
 ```
 
-`renderToString` converts the React component tree to HTML. `NodeHtmlMarkdown` strips the tags and produces clean markdown the AI can understand.
+`waitUntil` tells Cloudflare to keep the Worker alive until that promise finishes, even after the response has gone out. The visitor gets their answer as fast as the model can write it, and the database row shows up a moment later.
 
-This runs on every request, but it's fast enough. The alternative—pre-computing markdown at build time—adds complexity for minimal gain.
+That row includes the question and the answer. They show up on a dashboard, so I can see where the prompt falls down. If you use the chat, don't tell it anything you wouldn't want me to read.
 
-## The Chat Endpoint
+## If this were a product
 
-Putting it all together:
+I'd add rate limiting before anything else, because the endpoint is open to anyone. I'd also cap the length of a conversation, since the whole history gets sent every time. And I'd try a stronger model. I used Workers AI because it was already there and needed no API key.
 
-```typescript
-const projectChatSchema = z.object({
-	sessionId: z.uuid(),
-	messages: z.array(
-		z.object({
-			role: z.enum(['user', 'assistant']),
-			content: z.string(),
-		}),
-	),
-});
-
-app.post(
-	'/api/chat/projects/:slug',
-	validator('json', (value, c) => {
-		const parsed = projectChatSchema.safeParse(value);
-		if (!parsed.success) return c.text('Invalid!', 401);
-		return parsed.data;
-	}),
-	async (c) => {
-		const { slug } = c.req.param();
-		const { messages, sessionId } = c.req.valid('json');
-
-		const project = getProject(slug);
-		if (!project) return c.text('Project not found', 404);
-
-		const systemMessage = {
-			role: 'system',
-			content: `${projectSystemPrompt}\n\n${projectContext}`,
-		};
-
-		const startTime = Date.now();
-
-		const response = await c.env.AI.run(
-			'@cf/meta/llama-4-scout-17b-16e-instruct',
-			{
-				messages: [systemMessage, ...messages],
-				stream: true,
-				max_tokens: 512,
-				temperature: 0.3,
-				top_p: 0.9,
-			},
-		);
-
-		return c.body(response as ReadableStream, 200, {
-			'Content-Type': 'text/event-stream',
-		});
-	},
-);
-```
-
-Zod validates the request. The project content gets loaded and converted. The AI runs with streaming enabled. The response gets teed for analytics. Clean.
-
-The model parameters matter:
-
-- **`max_tokens: 512`**: Keeps responses concise
-- **`temperature: 0.3`**: Lower = more deterministic, less creative rambling
-- **`top_p: 0.9`**: Nucleus sampling for natural-sounding text
-
-## What I'd Add for Production
-
-This works well for a portfolio. For a production chat:
-
-- **Rate limiting**: Cloudflare has built-in rate limiting by IP
-- **Content moderation**: Filter inappropriate requests before they hit the model
-- **Conversation history in D1**: Currently stored in `sessionStorage`, lost on browser close
-- **Model fallbacks**: If Llama fails, try a backup model
-- **Prompt injection detection**: The current boundaries help, but dedicated detection is better
-
-## Alternatives I Considered
-
-**OpenAI/Anthropic APIs**: Better models, but external calls add latency and require API key management. Cloudflare AI runs in the same network.
-
-**Non-streaming**: Simpler implementation, but users stare at a spinner for 2-5 seconds. Streaming shows progress immediately.
-
-**WebSockets**: Overkill for request-response chat. SSE is simpler and HTTP-native.
-
-**Vercel AI SDK**: Nice abstractions, but I wanted to understand the raw primitives first.
-
-## The Full Picture
-
-The chat feature is about 200 lines of TypeScript split between the client hook and the Worker endpoint. The hardest part wasn't the streaming or the AI integration—it was prompt engineering. Getting an LLM to be concise, stay on topic, and not echo questions back took more iteration than any of the code.
-
-The lesson: AI features are 20% plumbing and 80% prompt tuning.
-
----
+For a portfolio, this is plenty. The logging feeds into the analytics, which is [Part 7](/blog/building-portfolio-part-7-analytics).
