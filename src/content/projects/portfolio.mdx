@@ -1,4 +1,4 @@
-import ogImage from 'virtual:og-image?title=Portfolio&description=This portfolio website built with React 19, custom router, View Transitions API, auto-crawling SSG, and Cloudflare Workers - no meta-frameworks.&tags=React 19,TypeScript,Vite 7,Cloudflare&type=project';
+import ogImage from 'virtual:og-image?title=Portfolio&description=React with a router and page generator I wrote myself, and no framework around it.&tags=React 19,TypeScript,Vite 7,Cloudflare&type=project';
 
 export const metadata = {
 	slug: 'portfolio',
@@ -6,7 +6,7 @@ export const metadata = {
 	description: (
 		<>
 			This portfolio website built with React 19, custom router, View
-			Transitions API, auto-crawling SSG, and Cloudflare Workers - no
+			Transitions API, static site generator, and Cloudflare Workers - no
 			meta-frameworks.
 		</>
 	),
@@ -41,20 +41,19 @@ This portfolio website is an exploration of building a modern React application 
 Rather than reaching for Next.js or similar, this project implements:
 
 - **Custom Router**: A lightweight routing solution with View Transitions API support and dynamic route parameters
-- **Auto-Crawling SSG**: Build-time rendering that automatically discovers all routes by crawling internal links
+- **Static Site Generation**: Build-time rendering, where each route declares the pages it contains
 - **React Compiler**: Using `babel-plugin-react-compiler` for automatic optimizations
 
 ### Static Site Generation
 
-The custom SSG system uses an auto-crawling approach:
+The build script works through a list of pages:
 
-1. Starts from the root page and renders it server-side
-2. Extracts all internal links from the rendered HTML
-3. Recursively renders discovered pages
-4. Generates optimized module preloads for each route based on the Vite manifest
-5. Outputs static HTML files with proper SEO metadata injected
+1. Asks every route for its pages. Dynamic routes, like blog posts, list their own
+2. Renders each page to HTML on the server side
+3. Adds module preloads for the shared chunks it uses, based on the Vite manifest
+4. Writes a static HTML file with its SEO metadata
 
-This approach ensures no pages are missed while keeping the build configuration minimal.
+The first version crawled links to find pages instead. [I replaced it](/blog/building-portfolio-part-3-ssg), because a page nothing linked to never got built.
 
 ### SEO and Meta Tags
 
@@ -133,6 +132,6 @@ Building this portfolio reinforced several key insights:
 - Understanding what meta-frameworks provide by implementing SSG, routing, and SEO manually
 - The power and simplicity of the View Transitions API for native-feeling page transitions
 - Cloudflare Workers + D1 provides a compelling full-stack edge deployment story
-- Auto-crawling SSG is simpler and more maintainable than explicit route configuration
+- Letting each route declare its own pages is simpler than crawling links to discover them
 - Comprehensive SEO requires attention to many details (meta tags, OG images, canonical URLs)
 - The `web-vitals` library makes Core Web Vitals collection straightforward
