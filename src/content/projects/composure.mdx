@@ -1,0 +1,98 @@
+import ogImage from 'virtual:og-image?title=Composure&description=Two open source libraries, one in TypeScript and one in Rust, for building Discord bots that run on the edge.&tags=TypeScript,Rust,Discord,Cloudflare Workers&type=project';
+
+export const metadata = {
+	slug: 'composure',
+	title: 'Composure',
+	description: (
+		<>
+			Two open source libraries for building Discord bots, one in TypeScript and
+			one in Rust. The bots answer ordinary web requests, so they can run on
+			Cloudflare Workers with no server to keep alive.
+		</>
+	),
+	summary:
+		'Two open source libraries for Discord bots, in TypeScript and Rust. Write a button and its click handler together, then run the bot without a server.',
+	screenshotAlt:
+		'The composurejs guide, with a counter bot’s code beside the message it makes in Discord',
+	order: 1,
+	technologies: ['TypeScript', 'Rust', 'JSX', 'Vite', 'Cloudflare Workers'],
+	link: 'https://bluefrog130.github.io/composure-js/',
+	github: 'https://github.com/BlueFrog130/composure-js',
+	moreLinks: [
+		{
+			label: 'Rust guide',
+			href: 'https://bluefrog130.github.io/composure-rs/',
+		},
+		{
+			label: 'Rust code on GitHub',
+			href: 'https://github.com/BlueFrog130/composure-rs',
+		},
+	],
+	featuredImage: ogImage,
+	featured: true,
+};
+
+## What it does
+
+Most Discord bots hold a connection open all day and wait. Discord can also deliver commands, button clicks and forms as signed web requests. Composure is built only for that second way, so a bot is a function that takes a request and returns a response.
+
+That makes a bot cheap to host, since it can run on Cloudflare Workers and do nothing between requests. It also makes one easy to test, since a test can call it directly.
+
+There are two versions:
+
+- **composurejs** is for TypeScript. It runs on Cloudflare Workers, Node and Bun.
+- **composure** is for Rust. It runs on Cloudflare Workers as WebAssembly, or on any server with tokio.
+
+The TypeScript version is a port of the ideas in the Rust one. They don't share code.
+
+## Messages you can read
+
+Messages are written as markup, with the click handler on the button it belongs to. This is a whole counter bot in TypeScript:
+
+```tsx
+import { App, Button, command, Container, Row, Text } from 'composurejs';
+
+const Counter = ({ count }: { count: number }) => (
+	<Container>
+		<Text>## Count: {count}</Text>
+		<Row>
+			<Button onClick={() => <Counter count={count + 1} />}>+1</Button>
+		</Row>
+	</Container>
+);
+
+export default new App().command(
+	command({
+		name: 'counter',
+		description: 'A counter',
+		handler: () => <Counter count={0} />,
+	}),
+);
+```
+
+Clicking the button replaces the message with whatever the handler returns.
+
+## Where the state goes
+
+A bot like this has no memory between clicks. Every Discord button can carry a short piece of text, called a `custom_id`, and Discord sends it back when someone clicks. Composure packs the handler's values into it, so the counter above needs no database.
+
+In TypeScript, a Vite plugin finds each inline handler at build time and moves it somewhere the next request can find it. In Rust, macros do the same job while the code compiles.
+
+## Catching mistakes early
+
+Discord has a lot of limits, and breaking one usually gets you "This interaction failed" and nothing else.
+
+- The Rust version turns many of those mistakes into compile errors, such as duplicate commands or a number range that doesn't fit its type.
+- The TypeScript version checks each message as it renders, and names the rule that was broken.
+
+In both, a command is defined once. The same definition tells Discord about the command and types the code that answers it, so the two can't drift apart.
+
+## Keeping it small
+
+composurejs has no runtime dependencies. A Worker with commands and markup is about 18 kB compressed, and the build fails if it grows past its budget. The full Rust example bot is about 307 KB of compressed WebAssembly.
+
+## What it can't do
+
+Without an open connection, a bot can't read ordinary messages or see who is online. A bot that needs to watch a whole channel should use a gateway library. Composure is for bots that answer people.
+
+Both versions are still 0.x, so the API can change between releases. Each repository also deploys its own bot with the library.

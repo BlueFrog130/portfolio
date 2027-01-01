@@ -4,7 +4,10 @@ import { defineConfig } from 'vite';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import mdx from '@mdx-js/rollup';
-import { mdxMetadataPlugin } from './vite-plugin-mdx-metadata';
+import {
+	mdxMetadataPlugin,
+	rehypeHeadingIds,
+} from './vite-plugin-mdx-metadata';
 import { ogImagePlugin } from './vite-plugin-og-image';
 import { ssrDevPlugin } from './vite-plugin-ssr-dev';
 import gfm from 'remark-gfm';
@@ -32,7 +35,10 @@ export default defineConfig({
 			enforce: 'pre',
 			...mdx({
 				remarkPlugins: [gfm],
-				rehypePlugins: [[rehypeStarryNight, { grammars: [...common, tsx] }]],
+				rehypePlugins: [
+					rehypeHeadingIds,
+					[rehypeStarryNight, { grammars: [...common, tsx] }],
+				],
 			}),
 		},
 		react({

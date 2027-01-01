@@ -9,7 +9,8 @@ Personal portfolio website built with React 19, custom routing, auto-crawling SS
 - **SEO Optimized** - Dynamic meta tags, Open Graph images, Twitter Cards, and canonical URLs
 - **Analytics** - Client-side session tracking, pageviews, and Core Web Vitals collection
 - **AI Chat** - Per-project chat feature powered by Cloudflare AI (Llama 4)
-- **Dual Mode UI** - Standard web view and terminal-style CLI interface
+- **A Drive Across South Dakota** - The landing page is one road from the Black Hills to Sioux Falls, drawn by `pnpm generate:scene`
+- **Résumé PDF** - Built from the same data as the site
 
 ## Tech Stack
 
@@ -82,24 +83,26 @@ src/
 │   ├── chat/          # AI chat utilities
 │   ├── components/    # Shared components
 │   ├── content/       # Content loading utilities
-│   ├── mode/          # Portfolio mode context (web vs terminal)
 │   ├── router/        # Custom client-side router
+│   ├── scene/         # Land, road and truck for the landing page
 │   ├── data.ts        # Resume data
-│   └── head.ts        # SEO meta tag generation
+│   └── head/          # SEO meta tag generation
 ├── content/
 │   └── projects/      # MDX project files with metadata
 ├── pages/
 │   ├── +Page.tsx      # Home page
+│   ├── home/          # Landing page sections, in the order you drive them
 │   ├── 404/           # 404 page
-│   ├── project/[slug]/ # Dynamic project pages
-│   └── terminal/      # Terminal mode
+│   ├── blog/          # Blog index and posts
+│   └── project/[slug]/ # Dynamic project pages
 ├── routes.ts          # Route definitions
 ├── App.tsx            # Root app component
-├── main.tsx           # Client entry point
-└── entry-server.tsx   # SSG entry point
-worker/
-└── index.ts           # Cloudflare Worker (Hono API)
+├── entry-client.tsx   # Client entry point
+├── entry-server.tsx   # SSG entry point
+└── entry-worker.ts    # Cloudflare Worker (Hono API)
 scripts/
+├── generate-scene.mjs # Draws the landscape into public/scene/
+├── generate-resume.tsx # Makes the résumé PDF from data.ts
 └── ssg.ts             # Auto-crawling SSG build script
 migrations/            # D1 database migrations
 ```

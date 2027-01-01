@@ -4,6 +4,46 @@ import { readFileSync } from 'fs';
 const METADATA_QUERY = '?metadata';
 const VIRTUAL_PREFIX = '\0';
 
+/** Turn a heading into the id it gets on the page */
+function slugify(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '');
+}
+
+interface HastNode {
+	type: string;
+	tagName?: string;
+	value?: string;
+	properties?: Record<string, unknown>;
+	children?: HastNode[];
+}
+
+const textOf = (node: HastNode): string =>
+	node.value ?? node.children?.map(textOf).join('') ?? '';
+
+/** Gives each section heading an id, so the contents list can link to it */
+export function rehypeHeadingIds() {
+	return (tree: HastNode) => {
+		for (const node of tree.children ?? []) {
+			if (node.tagName === 'h2') {
+				node.properties = { ...node.properties, id: slugify(textOf(node)) };
+			}
+		}
+	};
+}
+
+/** Lists the `##` headings in a file, skipping anything inside a code block */
+function findHeadings(content: string): { id: string; text: string }[] {
+	return [
+		...content.replace(/```[\s\S]*?```/g, '').matchAll(/^## (.+)$/gm),
+	].map(([, heading]) => {
+		const text = heading.replace(/[`*]/g, '').trim();
+		return { id: slugify(text), text };
+	});
+}
+
 export function mdxMetadataPlugin(): Plugin {
 	return {
 		name: 'mdx-metadata',
@@ -65,6 +105,7 @@ ${imports}
 
 const metadata = ${match[1]};
 metadata.readTime = ${readTime};
+metadata.headings = ${JSON.stringify(findHeadings(content))};
 export default metadata;
 `;
 

@@ -10,10 +10,18 @@ export interface ProjectMetadata {
 	slug: string;
 	title: string;
 	description: ReactNode;
+	/** One or two sentences for the billboard on the landing page */
+	summary: string;
+	screenshotAlt: string;
+	/** Position on the landing page, lowest first */
+	order: number;
 	technologies: string[];
 	link?: string;
 	github?: string;
+	/** More places to look, such as a second repository */
+	moreLinks?: { label: string; href: string }[];
 	featured?: boolean;
+	headings: { id: string; text: string }[];
 	featuredImage?: string;
 	readTime: number;
 }
@@ -36,14 +44,14 @@ const contentModules = import.meta.glob<ComponentType>('./*.mdx', {
 	import: 'default',
 });
 
-export const projects: Project[] = Object.entries(metadataModules).map(
-	([path, mod]) => ({
+export const projects: Project[] = Object.entries(metadataModules)
+	.map(([path, mod]) => ({
 		...mod.default,
 		Content: lazyWithPreload(async () => ({
 			default: await contentModules[path](),
 		})),
-	}),
-);
+	}))
+	.sort((a, b) => a.order - b.order);
 
 // Load and preload project content (for route loader pattern)
 export async function loadProjectContent(
@@ -62,6 +70,12 @@ export function getProject(slug: string): Project | undefined {
 
 export function getFeaturedProjects(): Project[] {
 	return projects.filter((p) => p.featured);
+}
+
+/** The project after this one, going back to the first from the last */
+export function getNextProject(slug: string): Project {
+	const index = projects.findIndex((p) => p.slug === slug);
+	return projects[(index + 1) % projects.length];
 }
 
 export function getProjectMeta(slug: string): RouteMeta {

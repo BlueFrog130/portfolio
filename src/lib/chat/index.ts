@@ -22,6 +22,8 @@ interface UseProjectChatOptions {
 interface UseProjectChatReturn {
 	messages: ChatMessage[];
 	sendMessage: (content: string) => Promise<void>;
+	/** Ask the last question again after it failed */
+	retry: () => Promise<void>;
 	isLoading: boolean;
 	error: string | null;
 	clearMessages: () => void;
@@ -55,36 +57,26 @@ export function useProjectChat({
 	onStreamErrored,
 	onClear,
 }: UseProjectChatOptions): UseProjectChatReturn {
-	const [messages, setMessages] = useState<ChatMessage[]>(() =>
-		loadMessages(slug),
-	);
+	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const abortControllerRef = useRef<AbortController | null>(null);
 	const { sessionId } = useAnalytics();
 
-	// Sync messages to sessionStorage whenever they change
-	useEffect(() => {
-		saveMessages(slug, messages);
-	}, [slug, messages]);
-
-	// Load messages when slug changes
+	// Read the saved chat after hydration, since the pre-rendered page can't
 	useEffect(() => {
 		setMessages(loadMessages(slug));
 	}, [slug]);
 
-	const sendMessage = useCallback(
-		async (content: string) => {
-			if (!content.trim() || isLoading) return;
+	// Clearing the chat removes the saved copy itself, so skip empty chats here
+	useEffect(() => {
+		if (messages.length > 0) saveMessages(slug, messages);
+	}, [slug, messages]);
 
+	const ask = useCallback(
+		async (newMessages: ChatMessage[]) => {
 			setError(null);
 			setIsLoading(true);
-
-			const userMessage: ChatMessage = {
-				role: 'user',
-				content: content.trim(),
-			};
-			const newMessages = [...messages, userMessage];
 			setMessages(newMessages);
 
 			// Cancel any existing request
@@ -160,6 +152,10 @@ export function useProjectChat({
 					}
 				}
 
+				if (!assistantContent.trim()) {
+					throw new Error('Empty reply');
+				}
+
 				// Track successful stream completion
 				const streamDurationMs = Date.now() - streamStartTime;
 				onStreamCompleted?.(assistantContent.length, streamDurationMs);
@@ -171,7 +167,7 @@ export function useProjectChat({
 
 				const errorMessage =
 					err instanceof Error ? err.message : 'An error occurred';
-				setError(errorMessage);
+				setError('That didn’t go through.');
 
 				// Track stream error
 				onStreamErrored?.(errorMessage, assistantContent.length || undefined);
@@ -188,12 +184,27 @@ export function useProjectChat({
 				setIsLoading(false);
 			}
 		},
-		[slug, messages, isLoading, sessionId, onStreamCompleted, onStreamErrored],
+		[slug, sessionId, onStreamCompleted, onStreamErrored],
 	);
+
+	const sendMessage = useCallback(
+		async (content: string) => {
+			if (!content.trim() || isLoading) return;
+			await ask([...messages, { role: 'user', content: content.trim() }]);
+		},
+		[ask, messages, isLoading],
+	);
+
+	const retry = useCallback(async () => {
+		const last = messages.findLastIndex((m) => m.role === 'user');
+		if (isLoading || last === -1) return;
+		await ask(messages.slice(0, last + 1));
+	}, [ask, messages, isLoading]);
 
 	const clearMessages = useCallback(() => {
 		const count = messages.length;
 		setMessages([]);
+		setError(null);
 		sessionStorage.removeItem(getStorageKey(slug));
 		onClear?.(count);
 	}, [slug, messages.length, onClear]);
@@ -208,6 +219,7 @@ export function useProjectChat({
 	return {
 		messages,
 		sendMessage,
+		retry,
 		isLoading,
 		error,
 		clearMessages,

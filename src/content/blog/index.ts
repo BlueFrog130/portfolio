@@ -5,6 +5,12 @@ import {
 	type RouteMeta,
 } from '@/lib/router';
 
+/** A section heading, for the contents list */
+export interface Heading {
+	id: string;
+	text: string;
+}
+
 export interface SeriesInfo {
 	id: string;
 	title: string;
@@ -22,6 +28,7 @@ export interface BlogPostMetadata {
 	featured?: boolean;
 	draft?: boolean;
 	readTime: number;
+	headings: Heading[];
 	series?: SeriesInfo;
 }
 
@@ -80,31 +87,32 @@ export function getFeaturedBlogPosts(): BlogPost[] {
 	return blogPosts.filter((p) => p.featured);
 }
 
-export function getAllTags(): string[] {
-	const tags = new Set<string>(blogPosts.flatMap((post) => post.tags));
-	return [...tags].sort();
-}
-
-export function searchBlogPosts(
-	query: string,
-	tags: string[] = [],
-): BlogPost[] {
-	const normalizedQuery = query.toLowerCase().trim();
+export function searchBlogPosts(query: string): BlogPost[] {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 
 	return blogPosts.filter((post) => {
-		// Tag filter
-		if (tags.length > 0 && !tags.some((tag) => post.tags.includes(tag))) {
-			return false;
-		}
+		const text =
+			`${post.title} ${post.description} ${post.tags.join(' ')}`.toLowerCase();
+		return words.every((word) => text.includes(word));
+	});
+}
 
-		// Text search (title + description + tags)
-		if (normalizedQuery) {
-			const searchText =
-				`${post.title} ${post.description} ${post.tags.join(' ')}`.toLowerCase();
-			return searchText.includes(normalizedQuery);
-		}
+/** The series posts in order, and every other post with the newest first */
+export function groupPosts(posts: BlogPost[]) {
+	return {
+		series: posts
+			.filter((post) => post.series)
+			.sort((a, b) => a.series!.part - b.series!.part),
+		others: posts.filter((post) => !post.series),
+	};
+}
 
-		return true;
+export function formatDate(date: string): string {
+	return new Date(date).toLocaleDateString('en-US', {
+		year: 'numeric',
+		month: 'long',
+		day: 'numeric',
+		timeZone: 'UTC',
 	});
 }
 

@@ -5,3 +5,6 @@ pnpm-lock.yaml
 # Impeccable (vendored)
 .claude/
 .impeccable/mocks/
+
+# Generated artwork
+public/scene/

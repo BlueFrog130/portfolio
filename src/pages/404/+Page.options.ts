@@ -1,6 +1,6 @@
 import { PageMeta } from '@/lib/router/types';
 
 export const meta: PageMeta = {
-	title: '404 - Page Not Found | Adam Grady',
-	description: "The page you're looking for doesn't exist.",
+	title: 'Page not found | Adam Grady',
+	description: 'There is no page at this address.',
 };

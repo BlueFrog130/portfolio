@@ -1,8 +1,10 @@
 export interface Experience {
 	company: string;
 	role: string;
-	location: string;
+	location?: string;
 	period: string;
+	/** One line for the landing page. The résumé PDF uses `description`. */
+	summary: string;
 	description: string[];
 	current?: boolean;
 }
@@ -36,24 +38,62 @@ export interface Publication {
 export const profile = {
 	name: 'Adam Grady',
 	title: 'Senior Software Engineer',
+	location: 'Sioux Falls, SD',
+	tagline: 'Front end, back end, and the people in between.',
 	summary:
-		'Experienced Software Engineer specializing in full-stack web development with React, TypeScript, and modern web technologies. Passionate about building performant, accessible applications.',
+		'I’m a senior software engineer in South Dakota. I build web products from the first sketch to the server, and I help the teams around me do it too.',
 	email: 'adam.grady@live.com',
-	phone: '402-616-5375',
 };
 
+/** Things Adam brought to a team and got people using */
+export const introductions = [
+	{
+		title: 'React and TypeScript',
+		description:
+			'Led the move to both for new front-end work, and set the patterns for it.',
+	},
+	{
+		title: 'Figma',
+		description:
+			'Got several development teams designing in it, then ran the workshops.',
+	},
+	{
+		title: 'API testing',
+		description:
+			'Introduced Postman, for both the testing and the documentation.',
+	},
+	{
+		title: 'AI tools',
+		description:
+			'Leading adoption and practices at VaxCare now, after building internal tools and coaching the team at Solarity.',
+	},
+];
+
 export const experiences: Experience[] = [
+	{
+		company: 'VaxCare',
+		role: 'Senior Software Engineer',
+		period: 'Apr 2026 - Present',
+		current: true,
+		summary:
+			'On the application architecture team, spearheading AI adoption and the practices around it.',
+		description: [
+			'Work on the application architecture team',
+			'Spearhead AI adoption and practices',
+		],
+	},
 	{
 		company: 'Solarity',
 		role: 'Senior Software Engineer',
 		location: 'Sioux Falls, SD',
-		period: 'Jun 2025 - Present',
-		current: true,
+		period: 'Jun 2025 - Apr 2026',
+		summary:
+			'Led AI adoption in development, built internal MCP tools for developers and QA, and coached the team on using them well.',
 		description: [
-			'Leading the adoption of AI usage in software development processes',
-			'Creating internal MCP tools to speed up development and QA',
-			'Adopting Agentic AI technologies to integrate within existing systems',
-			'Mentoring team members on AI technologies and best practices',
+			'Led the adoption of AI in software development',
+			'Created internal MCP tools to speed up development and QA',
+			'Integrated agentic AI into existing systems',
+			'Mentored team members on AI technologies and best practices',
 		],
 	},
 	{
@@ -61,13 +101,14 @@ export const experiences: Experience[] = [
 		role: 'Software Engineer II',
 		location: 'Sioux Falls, SD',
 		period: 'Apr 2023 - Jun 2025',
+		summary:
+			'Led the move to React and TypeScript, and designed a replacement .NET back end for a critical component.',
 		description: [
-			'Led the adoption of React and TypeScript for new front-end development',
+			'Led the adoption of React and TypeScript for new front-end development, and set the patterns for it',
 			'Designed a replacement backend system for a critical component using .NET Core and state machine patterns',
-			'Mentored junior developers and interns',
-			'Created Figma training materials and led workshops for design best practices',
 			'Led the adoption of Postman for API testing and documentation',
-			'Developed patterns and best practices for front-end development with React and TypeScript',
+			'Created Figma training materials and led design workshops',
+			'Mentored junior developers and interns',
 			'Maintained legacy WPF applications',
 		],
 	},
@@ -76,11 +117,12 @@ export const experiences: Experience[] = [
 		role: 'Software Engineer',
 		location: 'Sioux Falls, SD',
 		period: 'Jan 2022 - Apr 2023',
+		summary:
+			'Brought Figma to several development teams, and modern JavaScript to a legacy ASP.NET MVC app.',
 		description: [
-			'Led the adoption and usage of Figma for UI/UX design across multiple development teams',
+			'Led the adoption of Figma for UI/UX design across multiple development teams',
 			'Contributed UI/UX design prototypes',
-			'Maintained and developed for a legacy ASP.NET MVC application using JavaScript and jQuery',
-			'Led the adoption of modern JavaScript practices',
+			'Introduced modern JavaScript practices to a legacy ASP.NET MVC application',
 			'Maintained legacy WPF applications',
 		],
 	},
@@ -89,11 +131,12 @@ export const experiences: Experience[] = [
 		role: 'Software Engineer Intern',
 		location: 'Sioux Falls, SD',
 		period: 'May 2019 - Jun 2022',
+		summary:
+			'The only intern. Designed, built and deployed a full web app with Vue, ASP.NET Core and SQL Server.',
 		description: [
-			'Solo internship position with increasing responsibilities over three years',
-			'Explored modern web development technologies and best practices',
-			'Fully designed and implemented a full-stack web application using Vue.js and ASP.NET Core with a SQL Server database',
-			'Containerized application and automated deployment with Docker and GitLab CI/CD',
+			'Solo internship with growing responsibilities',
+			'Designed and built a full-stack web application using Vue.js and ASP.NET Core with a SQL Server database',
+			'Containerized the application and automated deployment with Docker and GitLab CI/CD',
 		],
 	},
 ];
@@ -162,65 +205,55 @@ export const publications: Publication[] = [
 	},
 ];
 
-export interface Skill {
-	name: string;
-	level: 1 | 2 | 3 | 4 | 5; // 1=Learning, 2=Familiar, 3=Proficient, 4=Advanced, 5=Expert
-}
-
 export interface SkillCategory {
 	title: string;
-	skills: Skill[];
+	skills: string[];
 }
 
 export const skills: SkillCategory[] = [
 	{
-		title: 'Languages',
+		title: 'Front end',
 		skills: [
-			{ name: 'TypeScript', level: 5 },
-			{ name: 'JavaScript', level: 5 },
-			{ name: 'C#', level: 5 },
-			{ name: 'SQL', level: 4 },
-			{ name: 'Python', level: 3 },
-			{ name: 'Java', level: 3 },
-			{ name: 'Go', level: 2 },
-			{ name: 'Rust', level: 2 },
+			'React',
+			'TypeScript',
+			'Tailwind CSS',
+			'Vue',
+			'Svelte',
+			'HTML and CSS',
+			'UI and UX design',
 		],
 	},
 	{
-		title: 'Frontend',
+		title: 'Back end',
 		skills: [
-			{ name: 'React', level: 5 },
-			{ name: 'HTML', level: 5 },
-			{ name: 'CSS', level: 5 },
-			{ name: 'Tailwind', level: 5 },
-			{ name: 'Vue', level: 4 },
-			{ name: 'Svelte', level: 3 },
-			{ name: 'UI Design', level: 4 },
-			{ name: 'UX Design', level: 3 },
+			'C# and .NET',
+			'ASP.NET Core',
+			'Node.js',
+			'REST APIs',
+			'GraphQL',
+			'Rust',
+			'Python',
+			'Java',
 		],
 	},
 	{
-		title: 'Backend',
+		title: 'Data',
 		skills: [
-			{ name: 'ASP.NET Core', level: 5 },
-			{ name: '.NET', level: 5 },
-			{ name: 'REST APIs', level: 5 },
-			{ name: 'Node.js', level: 4 },
-			{ name: 'GraphQL', level: 3 },
-			{ name: 'Redis', level: 3 },
+			'SQL Server',
+			'PostgreSQL',
+			'MySQL',
+			'Firestore',
+			'MongoDB',
+			'Redis',
 		],
 	},
 	{
-		title: 'Tools & Infrastructure',
-		skills: [
-			{ name: 'Git', level: 5 },
-			{ name: 'Docker', level: 4 },
-			{ name: 'CI/CD', level: 4 },
-			{ name: 'Azure', level: 4 },
-			{ name: 'AWS', level: 3 },
-			{ name: 'Cloudflare', level: 4 },
-			{ name: 'Google Cloud', level: 2 },
-		],
+		title: 'Infrastructure',
+		skills: ['Cloudflare', 'Azure', 'AWS', 'Google Cloud', 'Docker', 'CI/CD'],
+	},
+	{
+		title: 'AI',
+		skills: ['MCP tools', 'Agentic workflows', 'Team adoption and training'],
 	},
 ];
 
@@ -229,4 +262,5 @@ export const links = {
 	linkedin: 'https://www.linkedin.com/in/adam-grady/',
 	website: 'https://adamgrady.dev/',
 	email: 'mailto:adam.grady@live.com',
+	resume: '/adam-grady-resume.pdf',
 };

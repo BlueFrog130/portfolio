@@ -25,8 +25,21 @@ function scrollToHash(hash: string) {
 	const id = hash.replace('#', '');
 	const element = document.getElementById(id);
 	if (element) {
-		element.scrollIntoView({ behavior: 'smooth' });
+		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		element.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
 	}
+}
+
+/** Find the route for a path. Nothing matching means the 404 page. */
+function resolveRoute(
+	routes: Route[],
+	path: string,
+): { route: Route | null; params: RouteParams } {
+	for (const route of routes) {
+		const result = matchPath(route.path, path);
+		if (result.matched) return { route, params: result.params };
+	}
+	return { route: null, params: {} };
 }
 
 function parseUrl(url: string): {
@@ -109,9 +122,8 @@ export function RouterProvider({
 	});
 	const [searchParams, setSearchParamsState] = useState<SearchParams>(() => {
 		if (initialPath) return new URLSearchParams(parseUrl(initialPath).search);
-		if (typeof window !== 'undefined') {
-			return new URLSearchParams(window.location.search);
-		}
+		// The pre-rendered page knows nothing about the query string, so hydrate
+		// without it and read it straight after (see the effect below)
 		return new URLSearchParams();
 	});
 	const [hash, setHash] = useState(() => {
@@ -121,17 +133,19 @@ export function RouterProvider({
 		}
 		return '';
 	});
-	const [params, setParams] = useState<RouteParams>(initialParams);
-	const [matchedRoute, setMatchedRoute] = useState<Route | null>(() => {
-		for (const route of routes) {
-			const result = matchPath(route.path, path);
-			if (result.matched) {
-				setParams(result.params);
-				return route;
-			}
-		}
-		return null;
+	const [{ route: matchedRoute, params }, setMatch] = useState(() => {
+		const match = resolveRoute(routes, path);
+		return match.route ? match : { route: null, params: initialParams };
 	});
+	const setParams = useCallback((next: RouteParams) => {
+		setMatch((match) => ({ ...match, params: next }));
+	}, []);
+
+	useEffect(() => {
+		if (window.location.search) {
+			setSearchParamsState(new URLSearchParams(window.location.search));
+		}
+	}, []);
 
 	const setSearchParams = useCallback(
 		(
@@ -164,6 +178,9 @@ export function RouterProvider({
 		[path, hash],
 	);
 
+	const pushed = useRef(false);
+	const shownPath = useRef(path);
+
 	const navigate = useCallback(
 		(to: string) => {
 			const { path: newPath, search: newSearch, hash: newHash } = parseUrl(to);
@@ -183,25 +200,13 @@ export function RouterProvider({
 				analytics.trackNavigation(newPath);
 
 				window.history.pushState({}, '', to);
+				pushed.current = true;
 				startTransition(() => {
 					setPath(newPath);
 					setSearchParamsState(new URLSearchParams(newSearch));
 					setHash(newHash);
-					for (const route of routes) {
-						const result = matchPath(route.path, newPath);
-						if (result.matched) {
-							setMatchedRoute(route);
-							setParams(result.params);
-							break;
-						}
-					}
+					setMatch(resolveRoute(routes, newPath));
 				});
-				// Scroll to hash after navigation, or scroll to top
-				if (newHash) {
-					requestAnimationFrame(() => scrollToHash(newHash));
-				} else {
-					window.scrollTo(0, 0);
-				}
 			}
 		},
 		[routes, path, analytics],
@@ -256,31 +261,31 @@ export function RouterProvider({
 				setPath(newPath);
 				setSearchParamsState(new URLSearchParams(newSearch));
 				setHash(newHash);
-				for (const route of routes) {
-					const result = matchPath(route.path, newPath);
-					if (result.matched) {
-						setMatchedRoute(route);
-						setParams(result.params);
-						break;
-					}
-				}
+				setMatch(resolveRoute(routes, newPath));
 			});
-
-			if (newHash) {
-				scrollToHash(newHash);
-			}
 		};
 
 		window.addEventListener('popstate', handlePopState);
 		return () => window.removeEventListener('popstate', handlePopState);
 	}, [routes, analytics]);
 
-	// Handle initial hash scroll on page load
+	// Once a new page is on screen, start at the top and move keyboard focus to it
+	useLayoutEffect(() => {
+		if (shownPath.current === path) return;
+		shownPath.current = path;
+		if (pushed.current) {
+			pushed.current = false;
+			window.scrollTo({ top: 0, behavior: 'instant' });
+		}
+		document.getElementById('main-content')?.focus({ preventScroll: true });
+	}, [path]);
+
+	// Scroll to the hash on page load, and after moving to another page
 	useEffect(() => {
 		if (hash) {
 			scrollToHash(hash);
 		}
-	}, [hash]);
+	}, [path, hash]);
 
 	// Internal method to update params from Router
 	const contextValue = useMemo<

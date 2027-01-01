@@ -1,6 +1,5 @@
 import clsx from 'clsx';
-import { FolderIcon } from './icon/Folder';
-import { FileIcon } from './icon/File';
+import { File as FileIcon, Folder as FolderIcon } from 'lucide-react';
 
 export interface TreeItem {
 	name: string;
@@ -21,9 +20,9 @@ function TreeNode({ item, depth, isLast, parentLines }: TreeNodeProps) {
 
 	return (
 		<div className="group">
-			<div className="flex items-center gap-2 hover:bg-surface-800/50 rounded transition-colors">
+			<div className="flex items-center gap-2">
 				{/* Tree lines */}
-				<span className="text-surface-600 font-mono text-sm select-none shrink-0">
+				<span className="text-[#8fb3ab] font-mono text-sm select-none shrink-0">
 					{parentLines.map((showLine, i) => (
 						<span key={i} className="inline-block w-4">
 							{showLine ? '│' : ' '}
@@ -43,7 +42,7 @@ function TreeNode({ item, depth, isLast, parentLines }: TreeNodeProps) {
 				<span
 					className={clsx(
 						'font-mono text-sm',
-						isFolder ? 'text-accent-400 font-medium' : 'text-surface-200',
+						isFolder ? 'text-straw font-medium' : 'text-cream',
 					)}
 				>
 					{item.name}
@@ -52,7 +51,7 @@ function TreeNode({ item, depth, isLast, parentLines }: TreeNodeProps) {
 
 				{/* Description */}
 				{item.description && (
-					<span className="text-surface-500 text-sm ml-2 hidden sm:inline font-mono">
+					<span className="text-[#b9d0ca] text-sm ml-2 hidden sm:inline font-mono">
 						# {item.description}
 					</span>
 				)}
@@ -82,15 +81,15 @@ export function Tree({ items, root, className }: TreeProps) {
 	return (
 		<div
 			className={clsx(
-				'bg-surface-900/70 border border-surface-800 rounded-xl p-4 overflow-x-auto leading-0 -space-y-0.5',
+				'not-prose my-6 rounded-[5px] bg-needle p-4 text-cream overflow-x-auto leading-0 -space-y-0.5',
 				className,
 			)}
 		>
 			{/* Root folder */}
 			{root && (
-				<div className="flex items-center gap-2 pb-1 mb-1 border-b border-surface-800/50">
+				<div className="flex items-center gap-2 pb-1 mb-1 border-b border-spruce/50">
 					<FolderIcon className="w-5 h-5" />
-					<span className="font-mono text-sm text-accent-500 font-semibold">
+					<span className="font-mono text-sm text-straw font-semibold">
 						{root}/
 					</span>
 				</div>

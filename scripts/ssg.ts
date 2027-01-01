@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import 'dotenv/config';
 import { generateFavicons } from './generate-favicons';
+import { generateResume } from './generate-resume';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -100,8 +101,8 @@ export async function ssg() {
 			const { html, head } = await render(entry.path, { manifest });
 
 			const pageHtml = template
-				.replace('<!--app-html-->', html)
-				.replace('<!--app-head-->', `${head}`);
+				.replace('<!--app-html-->', () => html)
+				.replace('<!--app-head-->', () => head);
 			// Determine output file path
 			let outputPath =
 				entry.path === '/'
@@ -134,6 +135,9 @@ export async function ssg() {
 	// Generate favicons from SVG directly to output directory
 	console.log('\nGenerating favicons...');
 	await generateFavicons(OUTPUT_DIR);
+
+	console.log('\nGenerating résumé...');
+	await generateResume(OUTPUT_DIR);
 
 	// Copy any public files
 	const publicDir = join(ROOT, 'public');

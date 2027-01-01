@@ -9,7 +9,8 @@
 		"preview": "pnpm build && wrangler dev",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"generate:og": "node --import tsx scripts/generate-og-image.ts"
+		"generate:og": "node --import tsx scripts/generate-og-image.ts",
+		"generate:scene": "node scripts/generate-scene.mjs"
 	},
 	"keywords": [
 		"portfolio",
@@ -27,7 +28,6 @@
 		"url": "https://github.com/BlueFrog130/portfolio"
 	},
 	"dependencies": {
-		"@floating-ui/react": "^0.27.16",
 		"@resvg/resvg-js": "^2.6.2",
 		"animejs": "^4.2.2",
 		"lucide-react": "^0.561.0",

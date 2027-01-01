@@ -11,6 +11,11 @@ export const metadata = {
 			lessons, quizzes, and SMS engagement.
 		</>
 	),
+	summary:
+		'A week of short daily lessons and text reminders, made to help more American Indian women in South Dakota get mammograms.',
+	screenshotAlt:
+		'The wMammogram home page, an invitation to start the seven-day course',
+	order: 5,
 	technologies: ['Vue', 'TypeScript', 'Firebase'],
 	link: 'https://wmammogram.com/',
 	featuredImage: ogImage,
@@ -74,7 +79,7 @@ phones—delivering bite-sized daily education with SMS reminders to maintain en
 
 ### 1. Dynamic Content Management System
 
-Built a custom ContentManager class (src/services/contentManager.ts:1-88) that handles sequential content
+Built a custom ContentManager class that handles sequential content
 navigation with:
 
 - Progress tracking and resume capability
@@ -83,7 +88,7 @@ navigation with:
 
 ### 2. Custom Video Player
 
-Developed a fully custom video player (src/components/WVideo.vue:1-327) featuring:
+Developed a fully custom video player featuring:
 
 - Multi-quality source selection (SD/HD/UHD)
 - Custom playback controls with progress bar
@@ -94,7 +99,7 @@ Developed a fully custom video player (src/components/WVideo.vue:1-327) featurin
 
 ### 3. Real-Time Progress Synchronization
 
-Implemented Firestore real-time listeners (src/views/Course.vue:99-103) for:
+Implemented Firestore real-time listeners for:
 
 - Instant progress updates across devices
 - Day completion status tracking
@@ -102,7 +107,7 @@ Implemented Firestore real-time listeners (src/views/Course.vue:99-103) for:
 
 ### 4. SMS Engagement System
 
-Created Cloud Functions (functions/src/index.ts:1-121) for:
+Created Cloud Functions for:
 
 - Automated welcome messages on registration
 - Daily reminder scheduling at 5 PM Central
@@ -112,7 +117,7 @@ Created Cloud Functions (functions/src/index.ts:1-121) for:
 
 ### 5. Gamification with Ribbons
 
-Built an achievement system (src/services/ribbonService.ts) that:
+Built an achievement system that:
 
 - Awards ribbons for correct quiz answers
 - Displays real-time ribbon counts via Firestore queries
@@ -120,7 +125,7 @@ Built an achievement system (src/services/ribbonService.ts) that:
 
 ### 6. Progressive Course Unlocking
 
-Implemented gated content (src/views/DayDashboard.vue:135-141) where:
+Implemented gated content where:
 
 - Each day unlocks after completing the previous
 - Review mode available for completed days
@@ -141,8 +146,7 @@ Implemented gated content (src/views/DayDashboard.vue:135-141) where:
 
 **Problem:** Video sources needed fallback options and the ended event wasn't reliably firing on all devices.
 
-**Solution:** Implemented multiple video source options (local + Google Drive) and added a workaround
-(src/components/WVideo.vue:158-160) that triggers the "ended" event at 90% progress to ensure content advancement.
+**Solution:** Implemented multiple video source options (local + Google Drive) and added a workaround that triggers the "ended" event at 90% progress to ensure content advancement.
 
 ### Challenge 3: Real-Time State Management with Cleanup
 
@@ -207,12 +211,36 @@ efficient Firestore queries were essential for the scheduled reminder function t
 <Tree
 	root="src"
 	items={[
-		{ name: 'assets/days', isFolder: true, description: 'Course content as TypeScript modules' },
-		{ name: 'components', isFolder: true, description: 'Reusable Vue components (WVideo, Question, etc.)' },
-		{ name: 'models', isFolder: true, description: 'TypeScript interfaces (User, Content, Day)' },
-		{ name: 'services', isFolder: true, description: 'Business logic (ContentManager, DayManager)' },
-		{ name: 'views', isFolder: true, description: 'Page-level components (Course, Dashboard)' },
-		{ name: 'plugins', isFolder: true, description: 'Firebase & Vuetify initialization' },
+		{
+			name: 'assets/days',
+			isFolder: true,
+			description: 'Course content as TypeScript modules',
+		},
+		{
+			name: 'components',
+			isFolder: true,
+			description: 'Reusable Vue components (WVideo, Question, etc.)',
+		},
+		{
+			name: 'models',
+			isFolder: true,
+			description: 'TypeScript interfaces (User, Content, Day)',
+		},
+		{
+			name: 'services',
+			isFolder: true,
+			description: 'Business logic (ContentManager, DayManager)',
+		},
+		{
+			name: 'views',
+			isFolder: true,
+			description: 'Page-level components (Course, Dashboard)',
+		},
+		{
+			name: 'plugins',
+			isFolder: true,
+			description: 'Firebase & Vuetify initialization',
+		},
 		{ name: 'store', isFolder: true, description: 'Vuex state management' },
 	]}
 />
@@ -222,7 +250,7 @@ The architecture emphasizes:
 - Separation of concerns: Views handle routing, components handle UI, services handle logic
 - Type safety: All data models defined with TypeScript interfaces
 - Lazy loading: Day content loaded on-demand to reduce initial bundle
-- Security: Firestore rules enforce user-scoped access (firestore.rules:4-5)
+- Security: Firestore rules enforce user-scoped access
 
 ---
 

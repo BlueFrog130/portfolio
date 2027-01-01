@@ -30,6 +30,8 @@ pnpm install          # Install dependencies
 pnpm dev              # Start development server (Vite + Workers)
 pnpm build            # Build for production (client + server + SSG)
 pnpm preview          # Preview production build
+pnpm generate:scene   # Redraw the landscape artwork
+pnpm generate:og      # Redraw the default share image
 pnpm format           # Format code with Prettier
 pnpm format:check     # Check code formatting
 ```
@@ -41,28 +43,30 @@ src/
 ├── lib/
 │   ├── analytics/     # Client-side analytics (sessions, pageviews, web vitals)
 │   ├── chat/          # AI chat utilities
-│   ├── components/    # Shared components (Header, Footer, Layout, Tooltip, ModeSwitcher)
+│   ├── components/    # Shared components (Header, Footer, Layout, Contents, SeriesNav)
 │   ├── content/       # Content loading utilities
-│   ├── mode/          # Portfolio mode context (web vs terminal)
 │   ├── router/        # Custom client-side router (Link, Router, context)
+│   ├── scene/         # Land, road and truck for the landing page
 │   ├── data.ts        # Resume data (experiences, education, skills, publications)
 │   └── util.ts        # General utilities
 ├── content/
 │   └── projects/      # MDX project files with metadata
 ├── pages/
 │   ├── +Page.tsx      # Home page
+│   ├── home/          # Landing page sections, in the order you drive them
 │   ├── 404/           # 404 page
-│   ├── project/[slug]/ # Dynamic project pages
-│   └── terminal/      # Terminal mode with AI commands
+│   ├── blog/          # Blog index and posts
+│   └── project/[slug]/ # Dynamic project pages
 ├── styles/
 │   └── global.css     # Global Tailwind styles
 ├── routes.ts          # Route definitions with lazy loading
 ├── App.tsx            # Root app component
-├── main.tsx           # Client entry point
-└── entry-server.tsx   # SSG entry point
-worker/
-└── index.ts           # Cloudflare Worker (Hono API)
+├── entry-client.tsx   # Client entry point
+├── entry-server.tsx   # SSG entry point
+└── entry-worker.ts    # Cloudflare Worker (Hono API)
 scripts/
+├── generate-scene.mjs # Draws the landscape into public/scene/
+├── generate-resume.tsx # Makes the résumé PDF from data.ts
 └── ssg.ts             # Auto-crawling SSG build script
 public/                # Public static files
 dist/
@@ -73,10 +77,12 @@ dist/
 
 ## Key Features
 
-### Dual Mode UI
+### Landing Page Journey
 
-- **Web mode**: Standard portfolio view at `/`
-- **Terminal mode**: CLI-style interface at `/terminal` with AI commands
+- One road from the Black Hills, across the prairie, to Sioux Falls
+- Landscape SVGs in `public/scene/` are generated: edit `scripts/generate-scene.mjs`, then run `pnpm generate:scene`
+- Road shapes live in `src/lib/scene/roads.ts`. Each section's road must start where the one above it ends
+- Project screenshots are `public/shots/<slug>-640.webp` and `-1280.webp`
 
 ### Custom Router
 

@@ -3,7 +3,7 @@ import { RouteMeta } from '@/lib/router';
 export const meta: RouteMeta = {
 	title: 'Adam Grady | Senior Software Engineer',
 	description:
-		'Experienced Software Engineer specializing in full-stack web development with React, TypeScript, and modern web technologies.',
+		'Adam Grady is a senior software engineer in Sioux Falls, South Dakota. He builds web products front to back, and helps teams find better ways to work.',
 	schema: 'Person',
 	keywords: [
 		'Software Engineer',

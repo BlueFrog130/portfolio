@@ -39,7 +39,7 @@ export async function generateFavicons(outputDir?: string): Promise<void> {
 			font: {
 				fontDirs: [FONTS_DIR],
 				loadSystemFonts: true,
-				defaultFontFamily: 'Satoshi',
+				defaultFontFamily: 'Overpass',
 			},
 		});
 
@@ -73,7 +73,7 @@ async function generateIco(targetDir: string): Promise<void> {
 			font: {
 				fontDirs: [FONTS_DIR],
 				loadSystemFonts: true,
-				defaultFontFamily: 'Satoshi',
+				defaultFontFamily: 'Overpass',
 			},
 		});
 

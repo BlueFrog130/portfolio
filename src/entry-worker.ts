@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { validator } from 'hono/validator';
 import type { ProjectMetadata } from '@/content/projects';
-import { reactNodeToMarkdown } from '@/lib/util';
+import { extractTextFromReactNode, reactNodeToMarkdown } from '@/lib/util';
 import { ReactNode } from 'react';
 import { z } from 'zod';
 
@@ -422,7 +422,7 @@ app.post(
 Here is the project information:
 
 Title: ${project.title}
-Description: ${project.description}
+Description: ${extractTextFromReactNode(project.description)}
 Technologies: ${project.technologies.join(', ')}
 Link: ${project.link ?? 'N/A'}
 Github: ${project.github ?? 'N/A'}

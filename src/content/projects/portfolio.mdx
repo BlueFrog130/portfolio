@@ -2,7 +2,7 @@ import ogImage from 'virtual:og-image?title=Portfolio&description=This portfolio
 
 export const metadata = {
 	slug: 'portfolio',
-	title: 'Portfolio',
+	title: 'This site',
 	description: (
 		<>
 			This portfolio website built with React 19, custom router, View
@@ -10,6 +10,11 @@ export const metadata = {
 			meta-frameworks.
 		</>
 	),
+	summary:
+		'React with a router and page generator I wrote myself, and no framework around it. I wrote nine posts about how.',
+	screenshotAlt:
+		'The landing page of this site, with its tagline above the Black Hills',
+	order: 6,
 	technologies: [
 		'React 19',
 		'TypeScript',
@@ -108,12 +113,9 @@ A lightweight analytics system tracks user behavior:
 - Web Vitals reporting using the `web-vitals` library
 - Beacon API for reliable event delivery on page unload
 
-### Dual Mode UI
+### The Drive Across South Dakota
 
-The portfolio supports two viewing modes:
-
-- **Web Mode**: Standard portfolio view at `/`
-- **Terminal Mode**: CLI-style interface at `/terminal` with AI-powered commands
+The landing page is one continuous road from the Black Hills to Sioux Falls. A script draws the landscape as plain SVG files. The road is a handful of curves that stretch to fit each section, and a small truck follows them as you scroll.
 
 ## Technical Stack
 

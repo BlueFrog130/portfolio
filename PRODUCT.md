@@ -24,7 +24,8 @@ AI is the current example, not the headline. Adam does not want the main tagline
 
 ## Operating Context
 
-- Home page sections, in order: hero, experience, projects, skills, education, blog, contact.
+- Home page sections, in order: hero, what Adam brought to teams, projects, experience, skills, education, contact, blog.
+- Adam works at VaxCare (since April 2026), on the application architecture team, spearheading AI adoption and practices. Before that, Solarity.
 - Other routes: project pages (`/project/:slug`), blog index and posts (`/blog`, `/blog/:slug`), RSS feed and sitemap.
 - Pages are pre-rendered at build time and served from Cloudflare.
 
@@ -32,7 +33,7 @@ AI is the current example, not the headline. Adam does not want the main tagline
 
 Must be preserved:
 
-- AI chat about projects. Today it opens only from the home page; the redesign should put it on the project pages too.
+- AI chat about projects, on the home page and on every project page.
 - The blog, including the nine-part series on building this portfolio.
 - No meta-frameworks: plain React with the custom router and custom static site generation, and minimal dependencies.
 
@@ -45,7 +46,9 @@ Technical facts:
 Confirmed decisions for the redesign:
 
 - The landing page is a journey across South Dakota, west to east: the Black Hills, then the prairie, then Sioux Falls.
-- Remove terminal mode (`/terminal`).
+- The tagline is “Front end, back end, and the people in between.” Adam chose it because it sounds less cocky than the alternatives.
+- Screenshots of the real projects may be used.
+- Terminal mode (`/terminal`) is gone and redirects home.
 - Keep employer details vague: describe the AI work without internal cost, accuracy or client details.
 
 ## Brand Commitments
@@ -57,7 +60,7 @@ Confirmed decisions for the redesign:
 
 - Work history, education, skills and one IEEE publication: `src/lib/data.ts`.
 - `resume.md` holds internal results from Adam's employer. Do not publish those figures on the site.
-- Five project write-ups: Duke Apartments, Portfolio, Superstar Series, Volleyball Assist, wMammogram.
+- Seven project write-ups: Composure, wPap, Volleyball Assist, Superstar Series, wMammogram, this site, Duke Apartments.
 - No testimonials, client logos or press were found in the repository. Do not invent any.
 
 ## Product Principles

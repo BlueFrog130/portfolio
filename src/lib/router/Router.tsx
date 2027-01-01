@@ -91,8 +91,8 @@ function RouteWithLoader({
 
 function LoadingFallback() {
 	return (
-		<div className="min-h-screen flex items-center justify-center">
-			<div className="animate-pulse text-surface-500">Loading...</div>
+		<div className="flex min-h-screen items-center justify-center">
+			Loading…
 		</div>
 	);
 }
