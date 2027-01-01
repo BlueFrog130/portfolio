@@ -1,10 +1,10 @@
-import ogImage from 'virtual:og-image?title=What Actually Made My Portfolio Fast&description=98 on Lighthouse without a framework. Which parts mattered, and what is still slow.&tags=Performance,React,Vite&type=blog&seriesPart=8&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=What Actually Made My Portfolio Fast&description=98 on Lighthouse without a framework. Which parts mattered, and which barely did.&tags=Performance,React,Vite&type=blog&seriesPart=8&seriesTotalParts=9';
 
 export const metadata = {
 	slug: 'building-portfolio-part-8-performance',
 	title: 'What Actually Made My Portfolio Fast',
 	description:
-		'A 98 on Lighthouse without a framework. Which decisions mattered, which ones barely did, and the one thing I still need to fix.',
+		'A 98 on Lighthouse without a framework. Which decisions mattered, and which ones barely did.',
 	tags: ['Performance', 'React', 'Vite'],
 	publishedAt: '2025-12-16T15:00:00.000Z',
 	featuredImage: ogImage,
@@ -90,27 +90,6 @@ react({
 I like it, because I can write components without stopping to think about `useMemo`. I haven't gone back and removed the ones I'd already written in the router and the analytics code.
 
 Did it make this site faster? I doubt you could measure it. There isn't much here that re-renders. It made the code nicer to write, and that's enough of a reason to keep it.
-
-## Caching, which I assumed was handled
-
-Vite puts a hash in every asset's file name, like `entry-client-DjX_quVk.js`. If the contents change, the name changes, so a browser could keep its copy forever.
-
-Cloudflare doesn't know that. By default, Workers sends this with every static file:
-
-```text
-Cache-Control: public, max-age=0, must-revalidate
-```
-
-So on a repeat visit the browser checks every file again. The answer is usually a tiny "304 Not Modified," which is why it's easy to miss, but each one is still a round trip that didn't need to happen.
-
-The fix is a file called `_headers` next to the static output:
-
-```text
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-```
-
-It should only cover the hashed files. If you do that to your HTML, people get stuck on an old version of your site.
 
 ## If you only do two things
 

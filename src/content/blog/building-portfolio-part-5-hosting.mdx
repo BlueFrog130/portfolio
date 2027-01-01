@@ -157,10 +157,10 @@ These are the free plan limits when I set this up:
 | D1            | 5 million rows read and 100,000 rows written a day |
 | Workers AI    | 10,000 "neurons" a day                             |
 
-My traffic isn't close to any of them. Workers AI is the one to watch, because both endpoints are open and I haven't added rate limiting. Somebody with a script and a free afternoon could use up the day's allowance. On the free plan that means the chat stops working until tomorrow, which I can live with. On a paid plan it would mean a bill, and I'd put a rate limit in front of it first.
+My traffic isn't close to any of them.
 
 ## Would I pick it again?
 
 Yes, for something like this. Vercel and Netlify would have handled the static part just as well, but I'd have needed a database and a model from somewhere else. A cheap VPS would work too, and then I'm the one patching it. AWS can do everything here, if you enjoy IAM policies.
 
-The downside is lock-in. The HTML would run anywhere, and Hono runs in most places, but D1 and Workers AI are Cloudflare's. Moving would mean replacing both. The backend is about 470 lines, so I'm not losing sleep over it.
+The downside is lock-in. The HTML would run anywhere, and Hono runs in most places, but D1 and Workers AI are Cloudflare's. Moving would mean replacing both. The backend is about 480 lines, so I'm not losing sleep over it.

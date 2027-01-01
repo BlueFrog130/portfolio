@@ -29,6 +29,8 @@ interface UseProjectChatReturn {
 	clearMessages: () => void;
 }
 
+const TOO_MANY = 'Too many questions';
+
 const STORAGE_KEY_PREFIX = 'chat_messages_';
 
 function getStorageKey(slug: string): string {
@@ -96,6 +98,10 @@ export function useProjectChat({
 					}),
 					signal: abortControllerRef.current.signal,
 				});
+
+				if (response.status === 429) {
+					throw new Error(TOO_MANY);
+				}
 
 				if (!response.ok) {
 					throw new Error(`Request failed: ${response.status}`);
@@ -167,7 +173,11 @@ export function useProjectChat({
 
 				const errorMessage =
 					err instanceof Error ? err.message : 'An error occurred';
-				setError('That didn’t go through.');
+				setError(
+					errorMessage === TOO_MANY
+						? 'That’s a lot of questions at once. Give it a minute.'
+						: 'That didn’t go through.',
+				);
 
 				// Track stream error
 				onStreamErrored?.(errorMessage, assistantContent.length || undefined);

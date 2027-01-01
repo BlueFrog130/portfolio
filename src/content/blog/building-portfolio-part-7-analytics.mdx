@@ -222,7 +222,7 @@ Grafana runs in Docker, and the dashboards are JSON files in [the repo](https://
 
 ## What's missing
 
-The endpoint trusts whatever it gets. There's no rate limit and no validation, so anyone could fill my database with fake visits. Nothing gets deleted either. A bigger site would want a retention period and probably sampling.
+Nothing gets deleted. A bigger site would want a retention period and probably sampling.
 
 The browser half is about 440 lines, which is more than I'd have guessed for "count some page views." If your site makes money, pay for Plausible and get on with your day. If you have a database sitting around and you're curious, this is a good weekend project.
 

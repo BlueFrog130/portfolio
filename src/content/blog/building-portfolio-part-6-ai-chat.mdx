@@ -187,6 +187,6 @@ That row includes the question and the answer. They show up on a dashboard, so I
 
 ## If this were a product
 
-I'd add rate limiting before anything else, because the endpoint is open to anyone. I'd also cap the length of a conversation, since the whole history gets sent every time. And I'd try a stronger model. I used Workers AI because it was already there and needed no API key.
+I'd cap the length of a conversation, since the whole history gets sent every time. And I'd try a stronger model. I used Workers AI because it was already there and needed no API key.
 
 For a portfolio, this is plenty. The logging feeds into the analytics, which is [Part 7](/blog/building-portfolio-part-7-analytics).

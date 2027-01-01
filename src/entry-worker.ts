@@ -193,6 +193,7 @@ const app = new Hono<{
 	Bindings: {
 		AI: Ai;
 		DB: D1Database;
+		CHAT_LIMIT: RateLimit;
 	};
 }>();
 
@@ -398,6 +399,15 @@ const projectChatSchema = z.object({
 
 app.post(
 	'/api/chat/projects/:slug',
+	async (c, next) => {
+		// The address is only the key to count by. It isn't stored.
+		const key = c.req.header('cf-connecting-ip') ?? 'unknown';
+		const { success } = await c.env.CHAT_LIMIT.limit({ key });
+		if (!success) {
+			return c.text('Too many questions', 429, { 'Retry-After': '60' });
+		}
+		await next();
+	},
 	validator('json', (value, c) => {
 		const parsed = projectChatSchema.safeParse(value);
 		if (!parsed.success) {

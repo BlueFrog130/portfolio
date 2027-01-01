@@ -17,6 +17,14 @@
 			// "remote": true,
 		},
 	],
+	"ratelimits": [
+		{
+			"name": "CHAT_LIMIT",
+			"namespace_id": "1001",
+			// Questions per visitor, per minute
+			"simple": { "limit": 10, "period": 60 },
+		},
+	],
 	"assets": {
 		"directory": "./dist/static",
 		"not_found_handling": "404-page",
