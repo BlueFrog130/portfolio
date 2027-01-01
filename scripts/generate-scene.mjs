@@ -185,7 +185,14 @@ function treeline() {
 		620,
 		210,
 		'<path fill="#1c4a40" d="M90 40H530V140Q430 196 310 196T90 140Z"/>' +
-			trees.map(([x, y, h]) => pine(x, y, h, '#143a32', '#0f2e28')).join(''),
+			trees
+				.map(([x, y, h]) => {
+					// Keep every tree whole: inside the top and both sides
+					const height = Math.min(h, y - 6);
+					const side = Math.min(Math.max(x, 32), 588);
+					return pine(side, y, height, '#143a32', '#0f2e28');
+				})
+				.join(''),
 	);
 }
 

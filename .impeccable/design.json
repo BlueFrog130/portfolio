@@ -1,0 +1,578 @@
+{
+	"schemaVersion": 2,
+	"generatedAt": "2027-01-01T12:57:41.271Z",
+	"title": "Design System: Adam Grady",
+	"extensions": {
+		"colorMeta": {
+			"sky": {
+				"role": "secondary",
+				"displayName": "Morning Sky",
+				"canonical": "#bcd6dc",
+				"tonalRamp": [
+					"#050d0e",
+					"#18272a",
+					"#32464b",
+					"#51686d",
+					"#738b91",
+					"#99b0b5",
+					"#c2d1d5",
+					"#e8f0f2"
+				]
+			},
+			"spruce": {
+				"role": "tertiary",
+				"displayName": "Spruce",
+				"canonical": "#4d8177",
+				"tonalRamp": [
+					"#000f0c",
+					"#072a25",
+					"#1d4c44",
+					"#3a6e65",
+					"#5e9288",
+					"#87b6ac",
+					"#b6d6cf",
+					"#e3f3ef"
+				]
+			},
+			"pine": {
+				"role": "primary",
+				"displayName": "Pine",
+				"canonical": "#1c4a40",
+				"tonalRamp": [
+					"#010e0b",
+					"#0c2a24",
+					"#234b42",
+					"#406d62",
+					"#639185",
+					"#8bb5aa",
+					"#b9d5cd",
+					"#e4f2ee"
+				]
+			},
+			"needle": {
+				"role": "neutral",
+				"displayName": "Needle",
+				"canonical": "#0f2e28",
+				"tonalRamp": [
+					"#040e0b",
+					"#152824",
+					"#2e4943",
+					"#4b6b63",
+					"#6e8e86",
+					"#94b2ab",
+					"#bfd3ce",
+					"#e7f1ee"
+				]
+			},
+			"ink": {
+				"role": "primary",
+				"displayName": "Ink",
+				"canonical": "#12332c",
+				"tonalRamp": [
+					"#040e0b",
+					"#142924",
+					"#2c4942",
+					"#4a6b63",
+					"#6c8f86",
+					"#93b3aa",
+					"#bed3cd",
+					"#e6f1ee"
+				]
+			},
+			"wheat": {
+				"role": "primary",
+				"displayName": "Wheat",
+				"canonical": "#e6bb52",
+				"tonalRamp": [
+					"#120a00",
+					"#302200",
+					"#543f00",
+					"#7c5e02",
+					"#a78009",
+					"#cba54a",
+					"#e4cb92",
+					"#faedd1"
+				]
+			},
+			"straw": {
+				"role": "tertiary",
+				"displayName": "Straw",
+				"canonical": "#f4cf58",
+				"tonalRamp": [
+					"#110a00",
+					"#2d2300",
+					"#514002",
+					"#78610a",
+					"#a18314",
+					"#c8a83e",
+					"#e2cd8d",
+					"#f9eecf"
+				]
+			},
+			"post": {
+				"role": "tertiary",
+				"displayName": "Post Brown",
+				"canonical": "#6d4f35",
+				"tonalRamp": [
+					"#130902",
+					"#321f0f",
+					"#563c25",
+					"#7b5c42",
+					"#9f7f63",
+					"#c3a48b",
+					"#dfc9b8",
+					"#f7ece3"
+				]
+			},
+			"barn": {
+				"role": "tertiary",
+				"displayName": "Barn Red",
+				"canonical": "#a63d33",
+				"tonalRamp": [
+					"#1f0000",
+					"#490504",
+					"#781c16",
+					"#a43b32",
+					"#cd6054",
+					"#f08a7d",
+					"#febab0",
+					"#fee9e5"
+				]
+			},
+			"sign": {
+				"role": "neutral",
+				"displayName": "Sign",
+				"canonical": "#fffaf0",
+				"tonalRamp": [
+					"#0c0b08",
+					"#26241f",
+					"#46423b",
+					"#67635a",
+					"#8a867d",
+					"#aeaaa2",
+					"#d0cdc8",
+					"#f0eeeb"
+				]
+			},
+			"plum": {
+				"role": "primary",
+				"displayName": "Plum",
+				"canonical": "#4b3565",
+				"tonalRamp": [
+					"#0f0718",
+					"#2a1c3b",
+					"#4b3863",
+					"#6d578a",
+					"#917aaf",
+					"#b5a0d2",
+					"#d4c6e9",
+					"#f2ebfd"
+				]
+			},
+			"night": {
+				"role": "secondary",
+				"displayName": "Night",
+				"canonical": "#232648",
+				"tonalRamp": [
+					"#080a17",
+					"#1f2239",
+					"#3b3f60",
+					"#5b6087",
+					"#7d83ac",
+					"#a2a8ce",
+					"#c7cce7",
+					"#ebeefb"
+				]
+			},
+			"suburb": {
+				"role": "secondary",
+				"displayName": "Suburb",
+				"canonical": "#2d4a58",
+				"tonalRamp": [
+					"#040d12",
+					"#142730",
+					"#2d4653",
+					"#4a6877",
+					"#6c8b9b",
+					"#93b0be",
+					"#bed1db",
+					"#e6f0f5"
+				]
+			},
+			"river": {
+				"role": "secondary",
+				"displayName": "River",
+				"canonical": "#264a68",
+				"tonalRamp": [
+					"#020c17",
+					"#0f2639",
+					"#264560",
+					"#426787",
+					"#658bac",
+					"#8cafce",
+					"#b9d1e7",
+					"#e4f0fb"
+				]
+			},
+			"lamp": {
+				"role": "tertiary",
+				"displayName": "Lamp",
+				"canonical": "#f6c795",
+				"tonalRamp": [
+					"#150800",
+					"#361d00",
+					"#5c3a0c",
+					"#835929",
+					"#a87c4c",
+					"#cba277",
+					"#e4c8ab",
+					"#faecdd"
+				]
+			},
+			"cream": {
+				"role": "neutral",
+				"displayName": "Cream",
+				"canonical": "#fff8e6",
+				"tonalRamp": [
+					"#0d0b06",
+					"#27241a",
+					"#474235",
+					"#696353",
+					"#8c8676",
+					"#b0aa9b",
+					"#d1cdc3",
+					"#f0eee9"
+				]
+			},
+			"mist": {
+				"role": "neutral",
+				"displayName": "Mist",
+				"canonical": "#f1f6f4",
+				"tonalRamp": [
+					"#0a0b0b",
+					"#222524",
+					"#404342",
+					"#606463",
+					"#838785",
+					"#a8acaa",
+					"#cbcecd",
+					"#edefee"
+				]
+			},
+			"fog": {
+				"role": "neutral",
+				"displayName": "Fog",
+				"canonical": "#dde9e5",
+				"tonalRamp": [
+					"#090c0b",
+					"#1f2624",
+					"#3c4542",
+					"#5c6663",
+					"#7e8985",
+					"#a3adaa",
+					"#c8d0cd",
+					"#ecefee"
+				]
+			},
+			"moss": {
+				"role": "neutral",
+				"displayName": "Moss",
+				"canonical": "#3d5f57",
+				"tonalRamp": [
+					"#030e0b",
+					"#132924",
+					"#2b4942",
+					"#496b63",
+					"#6b8f86",
+					"#92b3ab",
+					"#bdd3ce",
+					"#e6f1ee"
+				]
+			},
+			"asphalt": {
+				"role": "tertiary",
+				"displayName": "Asphalt",
+				"canonical": "#414b57",
+				"tonalRamp": [
+					"#080b10",
+					"#1e252c",
+					"#3a434e",
+					"#5a6471",
+					"#7c8795",
+					"#a2acb8",
+					"#c7ced7",
+					"#ebeff3"
+				]
+			},
+			"shoulder": {
+				"role": "tertiary",
+				"displayName": "Shoulder",
+				"canonical": "#ecdcb0",
+				"tonalRamp": [
+					"#0f0b01",
+					"#2c2309",
+					"#4d411e",
+					"#70623a",
+					"#94855c",
+					"#b8aa84",
+					"#d7cdb4",
+					"#f3eee1"
+				]
+			},
+			"control-line": {
+				"role": "neutral",
+				"displayName": "Control Line",
+				"canonical": "#9dbcb3",
+				"tonalRamp": [
+					"#050d0b",
+					"#162823",
+					"#304842",
+					"#4e6a62",
+					"#708e85",
+					"#96b2aa",
+					"#c0d3cd",
+					"#e7f1ee"
+				]
+			}
+		},
+		"typographyMeta": {
+			"display": {
+				"displayName": "Display",
+				"purpose": "The home page tagline."
+			},
+			"page-title": {
+				"displayName": "Page title",
+				"purpose": "Blog, project and 404 titles, and the projects heading."
+			},
+			"headline": {
+				"displayName": "Headline",
+				"purpose": "Work history and contact headings."
+			},
+			"subhead": {
+				"displayName": "Subhead",
+				"purpose": "Second headings within a section."
+			},
+			"title": {
+				"displayName": "Title",
+				"purpose": "Jobs, posts and panel headings."
+			},
+			"lead": {
+				"displayName": "Lead",
+				"purpose": "The sentence under a page title."
+			},
+			"body": {
+				"displayName": "Body",
+				"purpose": "All running text."
+			},
+			"button": {
+				"displayName": "Button",
+				"purpose": "Button lettering."
+			},
+			"code": {
+				"displayName": "Code",
+				"purpose": "Code blocks, inline code and file trees."
+			}
+		},
+		"shadows": [
+			{
+				"name": "focus-ring",
+				"value": "0 0 0 7px #fff8e6",
+				"purpose": "The outer ring on focus. Pair it with a 3px ink outline at 2px offset."
+			}
+		],
+		"motion": [
+			{
+				"name": "control",
+				"value": "150ms ease-out",
+				"purpose": "Link underlines. Button colours also take 150ms."
+			},
+			{
+				"name": "header",
+				"value": "200ms",
+				"purpose": "The header changing to the colour of the land beneath it."
+			},
+			{
+				"name": "page-fade",
+				"value": "200ms",
+				"purpose": "The fade between pages."
+			},
+			{
+				"name": "screenshot-travel",
+				"value": "350ms cubic-bezier(0.16, 1, 0.3, 1)",
+				"purpose": "A screenshot moving between a billboard and its project page."
+			},
+			{
+				"name": "headlights",
+				"value": "500ms",
+				"purpose": "The truck headlights coming on at dusk."
+			},
+			{
+				"name": "reduced-motion",
+				"value": "none",
+				"purpose": "Hides the truck and turns off every animation and transition."
+			}
+		],
+		"breakpoints": [
+			{
+				"name": "sm",
+				"value": "40rem"
+			},
+			{
+				"name": "md",
+				"value": "48rem"
+			},
+			{
+				"name": "lg",
+				"value": "64rem"
+			},
+			{
+				"name": "xl",
+				"value": "80rem"
+			}
+		]
+	},
+	"components": [
+		{
+			"name": "Pine Button",
+			"kind": "button",
+			"refersTo": "button-pine",
+			"description": "The main action on light ground.",
+			"html": "<button class=\"ds-btn-pine\">Email Adam</button>",
+			"css": ".ds-btn-pine { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border: 0; border-radius: 5px; background: #12332c; color: #fff8e6; padding: 0.95rem 1.75rem 0.7rem; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; line-height: 1.25; font-weight: 700; text-decoration: none; cursor: pointer; transition: background-color 150ms; } .ds-btn-pine:hover, .ds-btn-pine:active { background: #1c4a40; } .ds-btn-pine:disabled { opacity: 0.6; cursor: not-allowed; } .ds-btn-pine:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Lamp Button",
+			"kind": "button",
+			"refersTo": "button-lamp",
+			"description": "The main action on dark ground.",
+			"html": "<div class=\"ds-dark\"><button class=\"ds-btn-lamp\">Email Adam</button></div>",
+			"css": ".ds-dark { background: #4b3565; padding: 1.5rem; } .ds-btn-lamp { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border: 0; border-radius: 5px; background: #f6c795; color: #232648; padding: 0.95rem 1.75rem 0.7rem; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; line-height: 1.25; font-weight: 700; text-decoration: none; cursor: pointer; transition: background-color 150ms; } .ds-btn-lamp:hover, .ds-btn-lamp:active { background: #fff8e6; } .ds-btn-lamp:disabled { opacity: 0.6; cursor: not-allowed; } .ds-btn-lamp:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Text Link",
+			"kind": "custom",
+			"description": "Secondary actions and links in text.",
+			"html": "<a class=\"ds-link\" href=\"#\">How I built it</a>",
+			"css": ".ds-link { font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; } .ds-link { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; transition: text-decoration-thickness 150ms ease-out; } .ds-link:hover, .ds-link:active { text-decoration-thickness: 4px; } .ds-link:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Header",
+			"kind": "nav",
+			"description": "Takes the colour of the land beneath it. Shown here over wheat.",
+			"html": "<nav class=\"ds-nav\"><a class=\"ds-nav-name\" href=\"#\">Adam Grady</a><a class=\"ds-nav-link\" href=\"#\" aria-current=\"true\">Projects</a><a class=\"ds-nav-link\" href=\"#\">Experience</a><a class=\"ds-nav-link\" href=\"#\">Blog</a></nav>",
+			"css": ".ds-nav { display: flex; align-items: center; gap: 0.25rem; height: 4.5rem; padding-inline: 1.25rem; background: #e6bb52; color: #12332c; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; font-weight: 600; transition: background-color 200ms, color 200ms; } .ds-nav-name { margin-right: auto; padding-block: 0.3em 0.1em; color: inherit; font-size: 1.25rem; font-weight: 700; text-decoration: none; } .ds-nav-link { padding: 0.3em 0.875rem 0.1em; color: inherit; text-decoration: none; text-decoration-thickness: 2px; text-underline-offset: 0.4em; } .ds-nav-link:hover, .ds-nav-link:active { text-decoration-line: underline; } .ds-nav-link[aria-current] { text-decoration-line: underline; text-decoration-thickness: 4px; } .ds-nav-name:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; } .ds-nav-link:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Text Field",
+			"kind": "input",
+			"refersTo": "input",
+			"description": "The chat field. The blog search field uses an ink border.",
+			"html": "<input class=\"ds-input\" type=\"text\" aria-label=\"Ask a question\" placeholder=\"Ask a question\">",
+			"css": ".ds-input { box-sizing: border-box; width: 100%; border: 2px solid #3d5f57; border-radius: 5px; background: #ffffff; color: #12332c; caret-color: #a63d33; padding: 0.625rem 1rem 0.375rem; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; line-height: 1.55; } .ds-input::placeholder { color: #3d5f57; opacity: 1; } .ds-input:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Billboard",
+			"kind": "card",
+			"refersTo": "billboard",
+			"description": "A project on a roadside sign. The blank area holds a 16:10 screenshot.",
+			"html": "<article class=\"ds-billboard\"><div class=\"ds-board\"><div class=\"ds-shot\"></div><div class=\"ds-board-text\"><h3 class=\"ds-board-title\">Project title</h3><p class=\"ds-board-summary\">One or two short sentences about it.</p><a class=\"ds-link\" href=\"#\">How I built it</a></div></div><div class=\"ds-posts\"><span class=\"ds-post\"></span><span class=\"ds-post\"></span></div></article>",
+			"css": ".ds-billboard { max-width: 30rem; color: #12332c; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; line-height: 1.55; } .ds-board { border: 11px solid #6d4f35; background: #fffaf0; } .ds-shot { aspect-ratio: 16 / 10; background: #dde9e5; } .ds-board-text { padding: 1.5rem 1.75rem 1.25rem; } .ds-board-title { margin: 0; font-size: 1.875rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; } .ds-board-summary { margin: 0.5rem 0 1rem; } .ds-posts { display: flex; justify-content: space-between; padding-inline: 16%; } .ds-post { width: 1rem; height: 4rem; background: #6d4f35; } .ds-link { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; transition: text-decoration-thickness 150ms ease-out; } .ds-link:hover, .ds-link:active { text-decoration-thickness: 4px; } .ds-link:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Starter Question",
+			"kind": "button",
+			"refersTo": "starter-question",
+			"description": "A suggested question in an empty chat.",
+			"html": "<button class=\"ds-starter\">How does it work?</button>",
+			"css": ".ds-starter { width: 100%; border: 2px solid #9dbcb3; border-radius: 5px; background: transparent; color: #12332c; padding: 0.625rem 1rem 0.375rem; text-align: left; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; line-height: 1.55; font-weight: 600; cursor: pointer; transition: background-color 150ms, border-color 150ms; } .ds-starter:hover, .ds-starter:active { border-color: #12332c; background: #dde9e5; } .ds-starter:focus-visible { outline: 3px solid #12332c; outline-offset: 2px; box-shadow: 0 0 0 7px #fff8e6; }"
+		},
+		{
+			"name": "Chat Messages",
+			"kind": "custom",
+			"refersTo": "chat-message-user",
+			"description": "A question on the right and its reply on the left.",
+			"html": "<div class=\"ds-chat\"><div class=\"ds-msg ds-msg-user\">How does it work?</div><div class=\"ds-msg ds-msg-reply\">The answer comes from the project notes.</div></div>",
+			"css": ".ds-chat { display: grid; gap: 0.75rem; background: #fffaf0; padding: 1.5rem; font-family: 'Overpass', ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; line-height: 1.55; } .ds-msg { width: fit-content; max-width: 88%; box-sizing: border-box; border-radius: 5px; padding: 0.625rem 1rem 0.5rem; } .ds-msg-user { margin-left: auto; background: #12332c; color: #fff8e6; } .ds-msg-reply { background: #dde9e5; color: #12332c; }"
+		},
+		{
+			"name": "Road",
+			"kind": "custom",
+			"description": "Pale shoulder, asphalt and a dashed yellow centre line. It enters and leaves vertically.",
+			"html": "<div class=\"ds-land\"><svg class=\"ds-road\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path class=\"ds-road-shoulder\" d=\"M50 0C50 30 70 25 70 50C70 75 50 70 50 100\"/><path class=\"ds-road-asphalt\" d=\"M50 0C50 30 70 25 70 50C70 75 50 70 50 100\"/><path class=\"ds-road-line\" d=\"M50 0C50 30 70 25 70 50C70 75 50 70 50 100\"/></svg></div>",
+			"css": ".ds-land { position: relative; height: 24rem; overflow: hidden; background: #e6bb52; --ds-road: clamp(2.5rem, 5.8vw, 5.25rem); } .ds-road { position: absolute; inset: 0; width: 100%; height: 100%; } .ds-road path { fill: none; vector-effect: non-scaling-stroke; } .ds-road-shoulder { stroke: #ecdcb0; stroke-width: calc(var(--ds-road) * 1.15); } .ds-road-asphalt { stroke: #414b57; stroke-width: var(--ds-road); } .ds-road-line { stroke: #f4cf58; stroke-width: calc(var(--ds-road) * 0.06); stroke-dasharray: 26 20; }"
+		}
+	],
+	"narrative": {
+		"northStar": "The Drive Across South Dakota",
+		"overview": "The landing page is a drive from west to east. It starts on a morning in the Black Hills, crosses the prairie at midday, reaches dusk, and ends at night in Sioux Falls. Each part of the page is a place on that drive. The ground fills the page from edge to edge, and the content sits on it.\n\nOne road links the whole page, seen from one viewpoint. You look down at the land from the west. The hills are furthest away at the top, and the falls are nearest at the bottom. Things lower on the page stand in front of things above them. The sky appears once, at the top.\n\nEverything is drawn flat: solid shapes in layers, with a darker side for shade. The lettering is Overpass, which is drawn from US road signs. Reading pages are quieter. They keep a strip of sky and land at the top, then give the rest of the page to the text.",
+		"keyCharacteristics": [
+			"One road, one viewpoint, one drive from morning to night.",
+			"Flat, rolling layers of colour that fill whole sections.",
+			"Road sign lettering at every size.",
+			"Projects on wooden billboards, with real screenshots.",
+			"A small pickup that drives the road as you scroll.",
+			"Calm reading pages under a strip of the same land."
+		],
+		"rules": [
+			{
+				"name": "The Time of Day Rule",
+				"body": "Colours run west to east in order: pine, wheat, rose, plum, then night blue. Each section starts on the colour the section above ended on.",
+				"section": "colors"
+			},
+			{
+				"name": "The Ground Decides Rule",
+				"body": "Text is ink on sky, wheat, sign and mist. Text is cream on pine, plum, night and river. Straw and lamp are for small headings and labels on dark ground.",
+				"section": "colors"
+			},
+			{
+				"name": "The One Sign Face Rule",
+				"body": "Overpass is for everything. Geist Mono is for code only.",
+				"section": "typography"
+			},
+			{
+				"name": "The Nudge Rule",
+				"body": "Overpass sits high in its line box. Anything with lettering inside a box gets more padding above than below. Use `sign-text` (0.3em above, 0.1em below) or uneven padding like the buttons have.",
+				"section": "typography"
+			},
+			{
+				"name": "The One Road Rule",
+				"body": "There is one road. Each section's road starts at the same place across the page where the one above ends, and it enters and leaves vertically. This holds for both the `wide` and `narrow` versions in `src/lib/scene/roads.ts`. The road only ever heads down the page.",
+				"section": "layout"
+			},
+			{
+				"name": "The Land All the Way Down Rule",
+				"body": "The sky is only at the top of a page. Below it, every section is ground, down to the river and the footer. There is no sky at the bottom, even behind the city.",
+				"section": "layout"
+			},
+			{
+				"name": "The Flat Paint Rule",
+				"body": "Land is drawn in solid bands with rolling edges. A change of colour is a new layer, not a blend.",
+				"section": "elevation"
+			}
+		],
+		"dos": [
+			"Do start each section's road where the one above ends, in both the `wide` and `narrow` shapes, and keep it vertical at both ends.",
+			"Do start a section's land on the last colour of the section above.",
+			"Do give each new landing page section a `data-road` and a `data-header`.",
+			"Do draw new scenery in `scripts/generate-scene.mjs`, from the same viewpoint, and run `pnpm generate:scene`.",
+			"Do use real project screenshots, and write their origin into EXIF.",
+			"Do size anything that touches the road from `--road`.",
+			"Do keep text clear of the road on every screen size.",
+			"Do keep the two-ring focus style on every control."
+		],
+		"donts": [
+			"Don't put sky at the bottom of a page.",
+			"Don't add a second road or change the viewpoint partway down.",
+			"Don't edit the files in `public/scene` by hand. The next run replaces them.",
+			"Don't use Geist Mono for anything but code.",
+			"Don't add drop shadows or glows. Use overlap and flat layers.",
+			"Don't show the truck when someone has asked for reduced motion.",
+			"Don't use spruce for small text on mist. Use moss (#3d5f57)."
+		]
+	},
+	"designMdFingerprint": {
+		"algorithm": "sha256",
+		"normalization": "lf-v1",
+		"digest": "30fa4328c148d7a45ccccdbc33b8755bd056367eb5967b6be9c1930f5400f962"
+	}
+}
