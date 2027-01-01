@@ -1,0 +1,62 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Primary: hiring teams (recruiters and engineering managers) deciding whether to interview Adam Grady.
+
+Developers reading the blog and prospective clients may also visit, but neither was chosen as the primary audience.
+
+## Product Purpose
+
+Adam Grady's personal portfolio at adamgrady.dev. It presents experience, projects, skills, education and writing so a hiring team can judge fit and get in touch.
+
+## Positioning
+
+Adam leads AI adoption inside real engineering teams: building internal MCP tools, integrating agentic AI into existing systems, and mentoring other engineers on it. This is the thing a visitor should remember most.
+
+## Operating Context
+
+- Home page sections, in order: hero, experience, projects, skills, education, blog, contact.
+- Other routes: project pages (`/project/:slug`), blog index and posts (`/blog`, `/blog/:slug`), terminal mode (`/terminal`), RSS feed and sitemap.
+- Pages are pre-rendered at build time and served from Cloudflare.
+
+## Capabilities and Constraints
+
+Must be preserved:
+
+- AI chat on project pages, where visitors can ask questions about a project.
+- The blog, including the nine-part series on building this portfolio.
+- No meta-frameworks: plain React with the custom router and custom static site generation, and minimal dependencies.
+
+Technical facts:
+
+- React 19 (canary), TypeScript, Tailwind CSS v4, Vite 7, MDX, Cloudflare Workers with Hono, D1, Cloudflare AI.
+- Resume and profile data has a single source of truth: `src/lib/data.ts`.
+- Projects and posts are MDX files in `src/content/projects/` and `src/content/blog/`.
+
+Open decision: terminal mode exists today but was not marked as must-keep. Ask before removing or substantially changing it.
+
+## Brand Commitments
+
+- Name: Adam Grady. Title: Senior Software Engineer.
+- Domain: adamgrady.dev.
+
+## Evidence on Hand
+
+- Work history, education, skills and one IEEE publication: `src/lib/data.ts`.
+- Quantified results: `resume.md`. AI-related figures there include about 4 hours saved per week per developer from internal tools, a 95% inference cost reduction ($151 to $8.45) with classification accuracy rising from 73.3% to 80.3%, and 30+ engineers trained.
+- Five project write-ups: Duke Apartments, Portfolio, Superstar Series, Volleyball Assist, wMammogram.
+- No testimonials, client logos or press were found in the repository. Do not invent any.
+
+## Product Principles
+
+- Put evidence of AI leadership where a hiring team will find it quickly.
+- Back claims with real results, projects or writing already on hand.
+- Let the site itself demonstrate engineering skill, without making visitors work to find the basics.
+- Keep the stack understandable and dependencies few.
