@@ -1,4 +1,4 @@
-import ogImage from 'virtual:og-image?title=wPap&description=A web course that helps Indigenous women learn about cervical cancer and how to prevent it.&tags=SvelteKit,Health education&type=project';
+import ogImage from 'virtual:og-image?title=wPap&description=A web course that helps Indigenous women learn about cervical cancer and how to prevent it.&tags=SvelteKit,Cloudflare,D1&type=project';
 
 export const metadata = {
 	slug: 'wpap',
@@ -14,7 +14,7 @@ export const metadata = {
 		'Short daily lessons that help Indigenous women learn about and prevent cervical cancer, told with Native survivors and nurses.',
 	screenshotAlt: 'The wPap home page, with its welcome message over a photo',
 	order: 2,
-	technologies: ['SvelteKit'],
+	technologies: ['SvelteKit', 'Cloudflare', 'D1 (SQLite)'],
 	link: 'https://w-pap.com/',
 	featuredImage: ogImage,
 	featured: true,
@@ -37,8 +37,11 @@ I was the sole developer.
 - **Voices people know.** Native survivors and nurses tell their own stories.
 - **A next step.** Clinic information is part of the course, so learning about screening leads to somewhere to get it.
 
-People sign in, so they can come back to the course each day.
+People sign in, so they can come back to the course each day. The whole course also works offline.
 
 ## Built with
 
-The site is built with SvelteKit.
+- **SvelteKit** for the site itself.
+- **Cloudflare** for hosting. It's serverless, so there is no server to look after.
+- **D1**, Cloudflare's SQLite database, for the data.
+- **Full offline support**, so the course keeps working without a connection.

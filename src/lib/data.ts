@@ -130,7 +130,7 @@ export const experiences: Experience[] = [
 		company: 'Solarity',
 		role: 'Software Engineer Intern',
 		location: 'Sioux Falls, SD',
-		period: 'May 2019 - Jun 2022',
+		period: 'May 2019 - Jan 2022',
 		summary:
 			'The only intern. Designed, built and deployed a full web app with Vue, ASP.NET Core and SQL Server.',
 		description: [
