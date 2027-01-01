@@ -23,14 +23,14 @@ Adam leads AI adoption inside real engineering teams: building internal MCP tool
 ## Operating Context
 
 - Home page sections, in order: hero, experience, projects, skills, education, blog, contact.
-- Other routes: project pages (`/project/:slug`), blog index and posts (`/blog`, `/blog/:slug`), terminal mode (`/terminal`), RSS feed and sitemap.
+- Other routes: project pages (`/project/:slug`), blog index and posts (`/blog`, `/blog/:slug`), RSS feed and sitemap.
 - Pages are pre-rendered at build time and served from Cloudflare.
 
 ## Capabilities and Constraints
 
 Must be preserved:
 
-- AI chat on project pages, where visitors can ask questions about a project.
+- AI chat about projects. Today it opens only from the home page; the redesign should put it on the project pages too.
 - The blog, including the nine-part series on building this portfolio.
 - No meta-frameworks: plain React with the custom router and custom static site generation, and minimal dependencies.
 
@@ -40,7 +40,10 @@ Technical facts:
 - Resume and profile data has a single source of truth: `src/lib/data.ts`.
 - Projects and posts are MDX files in `src/content/projects/` and `src/content/blog/`.
 
-Open decision: terminal mode exists today but was not marked as must-keep. Ask before removing or substantially changing it.
+Confirmed decisions for the redesign:
+
+- Remove terminal mode (`/terminal`).
+- Keep employer details vague: describe the AI work without internal cost, accuracy or client details.
 
 ## Brand Commitments
 
@@ -50,13 +53,14 @@ Open decision: terminal mode exists today but was not marked as must-keep. Ask b
 ## Evidence on Hand
 
 - Work history, education, skills and one IEEE publication: `src/lib/data.ts`.
-- Quantified results: `resume.md`. AI-related figures there include about 4 hours saved per week per developer from internal tools, a 95% inference cost reduction ($151 to $8.45) with classification accuracy rising from 73.3% to 80.3%, and 30+ engineers trained.
+- `resume.md` holds internal results from Adam's employer. Do not publish those figures on the site.
 - Five project write-ups: Duke Apartments, Portfolio, Superstar Series, Volleyball Assist, wMammogram.
 - No testimonials, client logos or press were found in the repository. Do not invent any.
 
 ## Product Principles
 
+- Evidence over hype. It should sound like a person, not a company, and never like a template.
 - Put evidence of AI leadership where a hiring team will find it quickly.
-- Back claims with real results, projects or writing already on hand.
+- Back claims with real projects, writing and plain description of the work.
 - Let the site itself demonstrate engineering skill, without making visitors work to find the basics.
 - Keep the stack understandable and dependencies few.
