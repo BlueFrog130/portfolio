@@ -1,10 +1,10 @@
-import ogImage from 'virtual:og-image?title=Analytics from Scratch&description=Building privacy-respecting analytics from scratch with session tracking, Web Vitals collection, client-side batching, and Grafana dashboards on Cloudflare D1.&tags=Analytics,Privacy,Grafana&type=blog&seriesPart=7&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=Building My Own Analytics on Cloudflare D1&description=Page views, load times and chat events in one SQLite table, with no cookies.&tags=Analytics,Privacy,Grafana&type=blog&seriesPart=7&seriesTotalParts=9';
 
 export const metadata = {
 	slug: 'building-portfolio-part-7-analytics',
-	title: 'Analytics from Scratch',
+	title: 'Building My Own Analytics on Cloudflare D1',
 	description:
-		'Building privacy-respecting analytics from scratch with session tracking, Web Vitals collection, client-side batching, and Grafana dashboards on Cloudflare D1.',
+		'Page views, load times and chat events in one SQLite table, with no cookies and no third-party script. How I collect it, store it and chart it in Grafana.',
 	tags: ['Analytics', 'Privacy', 'Grafana'],
 	publishedAt: '2025-12-16T14:00:00.000Z',
 	featuredImage: ogImage,
@@ -17,186 +17,38 @@ export const metadata = {
 	},
 };
 
-_Part 7 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+Every page view, load time and chat event on this site ends up in one SQLite table called `events`. There are no cookies, no consent banner and no third-party script. When I have a question about my traffic, I write a `SELECT`.
 
----
+I had four questions when I started. How many people visited? Which pages do they read? How fast do those pages load? Does anyone use the chat?
 
-Every developer has a Google Analytics horror story. Mine was realizing GA4 had been silently blocked by ad blockers for 40% of my users while simultaneously sending their data to Google's advertising infrastructure.
+Google Analytics can answer those, but plenty of ad blockers stop it, and it gives my visitors' data to an ad company so I can count page views. [Plausible](https://plausible.io/) is the one I'd pay for, and paying monthly to measure a hobby site felt backwards. [Umami](https://umami.is/) is free if you host it, which means running a server and a database just for that.
 
-I wanted analytics that tell me what I actually need to know—which pages people visit, how fast they load, whether the chat feature gets used—without the privacy baggage. So I built my own.
+I already had [a Worker and a database](/blog/building-portfolio-part-5-hosting) sitting there.
 
-## Why Custom Analytics?
+## What I know about you
 
-The alternatives exist. Good ones, even. But each has trade-offs:
-
-**Google Analytics**: Free, powerful, and sends every visitor's behavior to Google's advertising network. Blocked by ~40% of users with ad blockers. The GA4 interface is bewildering, and simple questions require complex event configurations.
-
-**Plausible/Fathom**: Privacy-focused, clean dashboards, reasonable pricing. But $9-19/month for a portfolio that might get 1,000 visitors feels wrong. And I still don't own the data.
-
-**Umami**: Self-hosted, open source, privacy-first. The best alternative. But I'd need to run a server somewhere, manage a database, handle backups. More infrastructure than my actual portfolio.
-
-**PostHog**: Feature flags, session replay, product analytics. Impressive. Also massive overkill for "how many people read my blog posts?"
-
-Building custom analytics took about 300 lines of TypeScript. It runs on infrastructure I already have (Cloudflare Workers + D1). Zero additional cost. Complete control over what gets tracked. And I learned how analytics actually work.
-
-The implementation uses React context and hooks for clean integration—no global singletons or manual initialization. Just wrap your app in a provider and use hooks wherever you need tracking.
-
-## The Privacy Model
-
-Traditional analytics track users across sessions, sites, and devices. They use cookies, fingerprinting, and cross-site identifiers to build persistent profiles.
-
-I don't need any of that. I need to know:
-
-- How many people visited today?
-- Which pages are popular?
-- How fast do pages load?
-- Does the AI chat get used?
-
-All answerable with session-based tracking. No cookies. No personal data. No cross-site anything.
+When you open the site, your tab gets a random ID:
 
 ```typescript
-const getSessionId = useCallback(() => {
-	if (sessionIdRef.current) return sessionIdRef.current;
-
-	const stored = sessionStorage.getItem('analytics_session_id');
-	if (stored) {
-		sessionIdRef.current = stored;
-		return stored;
-	}
-
-	const newId = crypto.randomUUID();
-	sessionStorage.setItem('analytics_session_id', newId);
-	sessionIdRef.current = newId;
-	return newId;
-}, []);
+const newId = crypto.randomUUID();
+sessionStorage.setItem('analytics_session_id', newId);
 ```
 
-`sessionStorage` persists only for the browser tab's lifetime. Close the tab, the session dies. Open a new tab to the same site, new session. This means I can't track "returning visitors" in the traditional sense—but I don't need to. I care about page views and performance, not building user profiles.
+`sessionStorage` lasts as long as the tab does. Close it, come back tomorrow, and you're a new visitor. That means I can't measure returning visitors, and I've decided not to care.
 
-## What Gets Tracked
+Along with the ID I save your country and region (from Cloudflare), device type, browser, operating system, screen size, and the site that sent you here. I don't save your IP address.
 
-Four event types cover everything:
+The exception is [the AI chat](/blog/building-portfolio-part-6-ai-chat). If you use it, I store what you asked and what it said.
 
-### Sessions
+## Catching events in the browser
 
-When someone arrives, capture contextual information. This happens automatically in the `AnalyticsProvider`'s initialization effect:
+An `AnalyticsProvider` wraps the whole app. It holds a queue, and four kinds of event go into it: the session itself, page views, Web Vitals, and custom events like "opened the chat."
 
-```typescript
-// Inside AnalyticsProvider's useEffect
-const sessionId = getSessionId();
-const ua = parseUserAgent();
-const utm = parseUtmParams();
-
-enqueue({
-	type: 'session',
-	id: sessionId,
-	deviceType: ua.deviceType, // mobile, tablet, desktop
-	browser: ua.browser,
-	browserVersion: ua.browserVersion,
-	os: ua.os,
-	screenWidth: window.screen.width,
-	screenHeight: window.screen.height,
-	referrer: getExternalReferrer(),
-	utmSource: utm.utmSource,
-	utmMedium: utm.utmMedium,
-	utmCampaign: utm.utmCampaign,
-});
-```
-
-The user agent parsing is intentionally simple—I don't need exact browser versions, just broad categories:
-
-```typescript
-export function parseUserAgent() {
-	const ua = navigator.userAgent;
-
-	let deviceType = 'desktop';
-	if (/Mobi|Android/i.test(ua)) {
-		deviceType = /Tablet|iPad/i.test(ua) ? 'tablet' : 'mobile';
-	}
-
-	let browser = 'Unknown';
-	if (ua.includes('Firefox/')) browser = 'Firefox';
-	else if (ua.includes('Chrome/') && !ua.includes('Edg/')) browser = 'Chrome';
-	else if (ua.includes('Safari/') && !ua.includes('Chrome/'))
-		browser = 'Safari';
-	else if (ua.includes('Edg/')) browser = 'Edge';
-
-	// ... os detection
-
-	return { deviceType, browser, browserVersion, os };
-}
-```
-
-External referrers only—internal navigation doesn't count:
-
-```typescript
-export function getExternalReferrer(): string | null {
-	const referrer = document.referrer;
-	if (!referrer) return null;
-
-	const referrerUrl = new URL(referrer);
-	if (referrerUrl.hostname === window.location.hostname) {
-		return null;
-	}
-	return referrer;
-}
-```
-
-### Page Views
-
-Track which pages get visited and how long people spend. The `trackNavigation` callback uses refs to track time spent on each page:
-
-```typescript
-const trackNavigation = useCallback(
-	(newPath: string) => {
-		const previousPath = currentPathRef.current;
-		const duration = Date.now() - pageEnteredAtRef.current;
-
-		if (previousPath && previousPath !== newPath) {
-			// Send duration for the page they're leaving
-			enqueue({
-				type: 'pageview',
-				sessionId: getSessionId(),
-				path: previousPath,
-				timestamp: pageEnteredAtRef.current,
-				duration,
-			});
-		}
-
-		currentPathRef.current = newPath;
-		pageEnteredAtRef.current = Date.now();
-		trackPageView(newPath, previousPath || undefined);
-	},
-	[enqueue, getSessionId, trackPageView],
-);
-```
-
-Duration tracking is tricky in SPAs. You can't rely on page unload events—they're unreliable. Instead, track navigation: when someone navigates away, calculate how long they spent on the previous page.
-
-The router integrates with analytics through context—no direct imports needed:
-
-```typescript
-// In RouterProvider
-const analytics = useAnalytics();
-
-const navigate = useCallback(
-	(to: string) => {
-		// ... parse URL
-		analytics.trackNavigation(newPath);
-		// ... update state
-	},
-	[analytics],
-);
-```
-
-### Web Vitals
-
-Google's Core Web Vitals measure real-world performance. The `web-vitals` library makes collection trivial. This is set up in the provider's initialization effect:
+[Web Vitals](https://web.dev/articles/vitals) were the easiest. Google's `web-vitals` library does the measuring and you give it a callback:
 
 ```typescript
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from 'web-vitals';
 
-// Inside AnalyticsProvider's useEffect
 const reportMetric = (metric: Metric) => {
 	enqueue({
 		type: 'webvital',
@@ -205,129 +57,54 @@ const reportMetric = (metric: Metric) => {
 		timestamp: Date.now(),
 		name: metric.name,
 		value: metric.value,
-		rating: metric.rating, // 'good', 'needs-improvement', 'poor'
+		rating: metric.rating, // 'good', 'needs-improvement' or 'poor'
 		id: metric.id,
 		navigationType: metric.navigationType,
 	});
 };
 
-onCLS(reportMetric); // Cumulative Layout Shift
-onINP(reportMetric); // Interaction to Next Paint
-onLCP(reportMetric); // Largest Contentful Paint
-onFCP(reportMetric); // First Contentful Paint
-onTTFB(reportMetric); // Time to First Byte
+onCLS(reportMetric);
+onINP(reportMetric);
+onLCP(reportMetric);
+onFCP(reportMetric);
+onTTFB(reportMetric);
 ```
 
-The metrics that matter most:
-
-- **LCP** (Largest Contentful Paint): When did the main content appear? Under 2.5s is good.
-- **INP** (Interaction to Next Paint): How responsive is the page to clicks? Under 200ms is good.
-- **CLS** (Cumulative Layout Shift): Does the page jump around while loading? Under 0.1 is good.
-
-These run automatically. The `web-vitals` library handles the complex timing APIs and reports when values are final.
-
-### Custom Events
-
-For anything else—chat interactions, button clicks, feature usage. The context exposes a `trackEvent` function:
+Page views are trickier, because I also want to know how long someone stayed. In a single-page app there's no page unload between articles, so [the router](/blog/building-portfolio-part-2-router) calls this on every navigation:
 
 ```typescript
-const trackEvent = useCallback(
-	(
-		eventType: string,
-		eventCategory: string,
-		eventData?: Record<string, unknown>,
-	) => {
+const trackNavigation = (newPath: string) => {
+	const previousPath = currentPathRef.current;
+	const duration = Date.now() - pageEnteredAtRef.current;
+
+	if (previousPath && previousPath !== newPath) {
 		enqueue({
-			type: 'event',
+			type: 'pageview',
 			sessionId: getSessionId(),
-			timestamp: Date.now(),
-			eventType,
-			eventCategory,
-			eventData,
+			path: previousPath,
+			timestamp: pageEnteredAtRef.current,
+			duration,
 		});
-	},
-	[enqueue, getSessionId],
-);
+	}
+
+	currentPathRef.current = newPath;
+	pageEnteredAtRef.current = Date.now();
+	trackPageView(newPath, previousPath || undefined);
+};
 ```
 
-Components use the `useTrackEvent` hook:
+Read that closely and you'll spot something that will bite you later. A page gets one row when you arrive and a second one, with a duration, when you leave for another page. Remember that when we get to the queries.
+
+It also means the last page of a visit never gets a duration. If you read this post and close the tab, I know you came, but I don't know how long you stayed.
+
+## Getting it to the server
+
+Sending a request per event would be wasteful, so the queue is sent every five seconds, or sooner if it reaches ten events.
+
+That leaves the events still in the queue when someone closes the tab. A normal `fetch` can get cancelled along with the page. Browsers have `navigator.sendBeacon` for exactly this. You hand over the data, and the browser sends it even if the page is gone:
 
 ```typescript
-import { useTrackEvent } from '@/lib/analytics';
-
-function ChatWidget({ projectSlug }: { projectSlug: string }) {
-	const trackEvent = useTrackEvent();
-
-	const handleOpen = () => {
-		trackEvent('chat_opened', 'chat', { projectSlug });
-	};
-
-	const handleComplete = (responseLength: number, duration: number) => {
-		trackEvent('stream_completed', 'chat', {
-			projectSlug,
-			responseLength,
-			streamDurationMs: duration,
-		});
-	};
-
-	// ...
-}
-```
-
-Flexible enough to track anything without schema changes. For chat-specific tracking, there's also a `useTrackChat` hook that pre-fills the category.
-
-## Client-Side Batching
-
-Sending an HTTP request for every event is wasteful. Network requests have overhead—DNS lookup, TCP handshake, TLS negotiation. Batching amortizes this cost.
-
-The provider uses refs to maintain the queue across renders:
-
-```typescript
-function AnalyticsProvider({ children, config, enabled = true }) {
-	const queueRef = useRef<AnalyticsEvent[]>([]);
-	const flushTimerRef = useRef<number | null>(null);
-
-	const enqueue = useCallback(
-		(event: AnalyticsEvent) => {
-			if (!enabled) return;
-
-			queueRef.current.push(event);
-
-			// Flush when batch is full
-			if (queueRef.current.length >= mergedConfig.batchSize) {
-				flush();
-			}
-		},
-		[enabled, mergedConfig.batchSize],
-	);
-
-	// Start timer in initialization effect
-	useEffect(() => {
-		flushTimerRef.current = window.setInterval(
-			flush,
-			mergedConfig.flushInterval, // Default: 5 seconds
-		);
-
-		return () => {
-			if (flushTimerRef.current) {
-				clearInterval(flushTimerRef.current);
-			}
-		};
-	}, [flush, mergedConfig.flushInterval]);
-}
-```
-
-Two triggers for sending data:
-
-1. **Batch size reached**: Default 10 events. Ensures high-traffic pages don't queue indefinitely.
-2. **Timer interval**: Default 5 seconds. Ensures low-traffic pages still report.
-
-### Reliable Delivery
-
-The tricky part: what if the user closes the tab? Regular `fetch` requests get cancelled. Enter `sendBeacon`:
-
-```typescript
-const flush = useCallback(() => {
+const flush = () => {
 	if (queueRef.current.length === 0) return;
 
 	const batch = [...queueRef.current];
@@ -336,63 +113,31 @@ const flush = useCallback(() => {
 	const blob = new Blob([JSON.stringify(batch)], {
 		type: 'application/json',
 	});
-	const sent = navigator.sendBeacon(mergedConfig.endpoint, blob);
+	const sent = navigator.sendBeacon('/api/analytics', blob);
 
-	// Fallback if sendBeacon fails
 	if (!sent) {
-		fetch(mergedConfig.endpoint, {
+		fetch('/api/analytics', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(batch),
 			keepalive: true,
 		}).catch(() => {
-			// Re-queue on failure (with limit to prevent memory issues)
-			if (queueRef.current.length < 100) {
-				queueRef.current.unshift(...batch);
-			}
+			// put the batch back, unless the queue is already huge
 		});
 	}
-}, [mergedConfig.endpoint]);
+};
+
+document.addEventListener('visibilitychange', () => {
+	if (document.visibilityState === 'hidden') flush();
+});
+window.addEventListener('pagehide', flush);
 ```
 
-`sendBeacon` is designed for this exact use case—sending data reliably even during page unload. The browser queues the request and sends it after the page is gone.
+I listen for `visibilitychange` because phones often kill a background tab without any warning. The moment you switch away may be the last chance to send anything.
 
-Flush on visibility change and page hide—handled in the provider's cleanup effect:
+## One table
 
-```typescript
-useEffect(
-	() => {
-		// ... initialization code
-
-		const handleVisibilityChange = () => {
-			if (document.visibilityState === 'hidden') {
-				flush();
-			}
-		};
-
-		document.addEventListener('visibilitychange', handleVisibilityChange);
-		window.addEventListener('pagehide', flush);
-
-		return () => {
-			if (flushTimerRef.current) {
-				clearInterval(flushTimerRef.current);
-			}
-			document.removeEventListener('visibilitychange', handleVisibilityChange);
-			window.removeEventListener('pagehide', flush);
-			flush(); // Final flush on unmount
-		};
-	},
-	[
-		/* dependencies */
-	],
-);
-```
-
-When the user switches tabs or closes the page, any queued events get sent immediately. The cleanup function ensures we don't leak event listeners and sends any remaining events when the provider unmounts.
-
-## The Database Schema
-
-All events go into a single unified table:
+My first schema had a table for page views, a table for Web Vitals and a table for AI requests. Every new kind of event needed a migration. The third migration folded them all into this:
 
 ```sql
 CREATE TABLE IF NOT EXISTS events (
@@ -401,96 +146,24 @@ CREATE TABLE IF NOT EXISTS events (
 	timestamp INTEGER NOT NULL,
 	event_type TEXT NOT NULL,
 	event_category TEXT NOT NULL,
-	event_data TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp);
-CREATE INDEX IF NOT EXISTS idx_events_session ON events(session_id);
-CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type);
-CREATE INDEX IF NOT EXISTS idx_events_category ON events(event_category);
-```
-
-Sessions get their own table for the metadata:
-
-```sql
-CREATE TABLE IF NOT EXISTS sessions (
-	id TEXT PRIMARY KEY,
-	started_at INTEGER NOT NULL,
-	ended_at INTEGER,
-	country TEXT,
-	region TEXT,
-	device_type TEXT,
-	browser TEXT,
-	browser_version TEXT,
-	os TEXT,
-	screen_width INTEGER,
-	screen_height INTEGER,
-	referrer TEXT,
-	utm_source TEXT,
-	utm_medium TEXT,
-	utm_campaign TEXT
+	event_data TEXT,
+	FOREIGN KEY (session_id) REFERENCES sessions(id)
 );
 ```
 
-Geographic data (country, region) comes from Cloudflare headers—they add `cf-ipcountry` to every request automatically.
+Anything specific to one kind of event goes into `event_data` as JSON. To track something new, I send it. Sessions still have their own table, since there's exactly one row per visit with a fixed set of columns.
 
-The `event_data` column stores JSON. This means I don't need schema migrations when adding new event properties. Query with SQLite's JSON functions:
-
-```sql
-SELECT
-	json_extract(event_data, '$.path') as path,
-	COUNT(*) as views
-FROM events
-WHERE event_type = 'pageview'
-GROUP BY path
-ORDER BY views DESC;
-```
-
-## The Server Endpoint
-
-The Worker receives batched events and writes to D1:
+On the Worker side, a `switch` turns each event into an `INSERT`, and they all go to the database in one trip:
 
 ```typescript
 app.post('/api/analytics', async (c) => {
 	const db = c.env.DB;
 	const batch: AnalyticsPayload[] = await c.req.json();
-
-	// Cloudflare provides geo data
 	const country = c.req.header('cf-ipcountry') || null;
-	const region = c.req.raw.cf?.region || null;
 
 	const statements: D1PreparedStatement[] = [];
-
 	for (const event of batch) {
-		switch (event.type) {
-			case 'session':
-				statements.push(
-					db
-						.prepare(
-							`INSERT INTO sessions (...) VALUES (?, ?, ...)
-						ON CONFLICT(id) DO NOTHING`,
-						)
-						.bind(event.id, Date.now(), country, region /* ... */),
-				);
-				break;
-
-			case 'pageview':
-				statements.push(
-					db.prepare(`INSERT INTO events (...) VALUES (?, ?, ?, ?, ?)`).bind(
-						event.sessionId,
-						event.timestamp,
-						'pageview',
-						'navigation',
-						JSON.stringify({
-							path: event.path,
-							duration: event.duration,
-						}),
-					),
-				);
-				break;
-
-			// ... webvital, event cases
-		}
+		// push one or more prepared INSERTs per event
 	}
 
 	if (statements.length > 0) {
@@ -501,157 +174,56 @@ app.post('/api/analytics', async (c) => {
 });
 ```
 
-D1's `batch()` method executes all statements in a single round-trip. Important for latency when a batch might contain 10+ events.
+## Asking questions
 
-## Querying the Data
-
-With everything in D1, querying is just SQL. Page views by day:
+SQLite can read inside JSON, so everything is still a normal query. Most-read pages:
 
 ```sql
 SELECT
-	date(timestamp / 1000, 'unixepoch') as day,
-	COUNT(*) as views
+	json_extract(event_data, '$.path') AS path,
+	COUNT(*) AS views
 FROM events
 WHERE event_type = 'pageview'
-GROUP BY day
-ORDER BY day DESC;
+	AND json_extract(event_data, '$.duration') IS NULL
+GROUP BY path
+ORDER BY views DESC;
 ```
 
-Average LCP by page:
+That `duration IS NULL` is there because of the two rows per page. Leave it out and every page someone clicked away from counts twice. Your traffic looks great and it's wrong.
+
+Average time on page is the same query, turned around:
 
 ```sql
 SELECT
-	json_extract(event_data, '$.path') as path,
-	AVG(json_extract(event_data, '$.value')) as avg_lcp
+	json_extract(event_data, '$.path') AS path,
+	AVG(json_extract(event_data, '$.duration')) / 1000 AS seconds
 FROM events
-WHERE event_type = 'LCP'
+WHERE event_type = 'pageview'
+	AND json_extract(event_data, '$.duration') IS NOT NULL
 GROUP BY path;
 ```
 
-Chat engagement:
+If I were starting again, I'd give "arrived" and "left" different event types and save myself the trap.
 
-```sql
-SELECT
-	json_extract(event_data, '$.projectSlug') as project,
-	COUNT(*) as chats
-FROM events
-WHERE event_type = 'chat_opened'
-GROUP BY project
-ORDER BY chats DESC;
+## Charts
+
+D1 has an HTTP API that takes SQL and returns JSON. Grafana has a plugin called [Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/) that can chart any JSON API. Put those together and you get dashboards on D1 without running anything in between:
+
+```yaml
+datasources:
+  - name: Infinity
+    type: yesoreyeram-infinity-datasource
+    url: https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_ID/query
+    jsonData:
+      auth_method: 'bearerToken'
 ```
 
-## Visualizing with Grafana
+Grafana runs in Docker, and the dashboards are JSON files in [the repo](https://github.com/BlueFrog130/portfolio). I have one each for visitors, traffic sources, Web Vitals and the AI chat, plus an overview. The AI one tracks response time, time to first token, and tokens used per project. There's a world map too. It's mostly vanity.
 
-Raw SQL queries work, but staring at tables gets old. Grafana turns the data into actual dashboards.
+## What's missing
 
-Cloudflare D1 doesn't have a native Grafana datasource, but there's a workaround: the [Infinity datasource](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/) can query any JSON API. Cloudflare D1 already has a REST API, so we can use that.
+The endpoint trusts whatever it gets. There's no rate limit and no validation, so anyone could fill my database with fake visits. Nothing gets deleted either. A bigger site would want a retention period and probably sampling.
 
-In Grafana, configure Infinity to POST to this endpoint with a SQL query in the body. Now I can build panels:
+The browser half is about 440 lines, which is more than I'd have guessed for "count some page views." If your site makes money, pay for Plausible and get on with your day. If you have a database sitting around and you're curious, this is a good weekend project.
 
-**Page Views Over Time**: A time series showing daily traffic patterns. Helps spot if a blog post got traction or if something broke.
-
-**Web Vitals Distribution**: Gauge panels showing the percentage of "good" vs "needs improvement" vs "poor" ratings for LCP, CLS, and INP. At a glance, I know if performance is acceptable.
-
-**Top Pages**: A table ranking pages by view count. Shows what content resonates.
-
-**Geographic Distribution**: A world map colored by session count per country. Mostly vanity, but interesting to see where visitors come from.
-
-**AI Chat Metrics**: Token usage, response latency, and chat engagement per project. Tells me if the feature is worth the Cloudflare AI costs.
-
-The beauty of owning your data: any question becomes a SQL query away. Want to know the p95 LCP for mobile users on blog posts? Write the query, add a panel. No waiting for GA4 to add a feature or Plausible to support a new dimension.
-
-## React Integration
-
-The whole system comes together with a simple provider pattern. Wrap your app once:
-
-```typescript
-// App.tsx
-import { AnalyticsProvider } from '@/lib/analytics';
-
-export function App({ initialPath }: AppProps) {
-	return (
-		<AnalyticsProvider>
-			<RouterProvider initialPath={initialPath} routes={routes}>
-				<Router />
-			</RouterProvider>
-		</AnalyticsProvider>
-	);
-}
-```
-
-No manual initialization. No global singletons. The provider handles everything—session creation, web vitals, batching, cleanup.
-
-The analytics context exports everything you need:
-
-```typescript
-// What the provider exposes
-interface AnalyticsContextValue {
-	trackPageView: (path: string, referrerPath?: string) => void;
-	trackNavigation: (newPath: string) => void;
-	trackEvent: (
-		eventType: string,
-		eventCategory: string,
-		eventData?: Record<string, unknown>,
-	) => void;
-	trackChat: (
-		eventType: ChatEventType,
-		eventData?: Record<string, unknown>,
-	) => void;
-	sessionId: string;
-}
-```
-
-Use the hooks in any component:
-
-```typescript
-// Full access
-const { trackEvent, sessionId } = useAnalytics();
-
-// Just event tracking
-const trackEvent = useTrackEvent();
-
-// Chat-specific (pre-fills category)
-const trackChat = useTrackChat();
-```
-
-The `enabled` prop lets you disable analytics in development or for users who opt out:
-
-```typescript
-<AnalyticsProvider enabled={process.env.NODE_ENV === 'production'}>
-```
-
-## What's Not Tracked
-
-Deliberately excluded:
-
-- **IP addresses**: Not stored. Country comes from Cloudflare headers without storing IPs.
-- **User IDs**: No accounts, no persistent identifiers.
-- **Exact timestamps**: Stored as Unix milliseconds, but I don't need sub-second precision.
-- **Scroll depth**: Could add it, but doesn't answer questions I have.
-- **Mouse movements**: Creepy and useless for a portfolio.
-
-The goal is minimal viable analytics. Track what informs decisions, ignore everything else.
-
-## What I'd Add for Production
-
-For a larger site:
-
-- **Sampling**: At high traffic, sample 10% of sessions instead of tracking everything.
-- **Rate limiting**: The endpoint is open. Could be abused.
-- **Data retention**: Auto-delete events older than 90 days.
-- **Dashboard**: A simple page showing key metrics instead of raw SQL.
-- **Anomaly detection**: Alert if traffic spikes or Web Vitals degrade.
-
-## Alternatives I'd Consider Now
-
-If I were starting over and didn't want to build custom:
-
-**Umami** remains the best self-hosted option. If you already have a server running, it's the obvious choice. Clean UI, good defaults, actively maintained.
-
-**Plausible Cloud** if you're willing to pay. At $9/month, you get a polished product, no maintenance, and real privacy compliance. Worth it for a business site.
-
-**Vercel Analytics** if you're on Vercel. Built-in Web Vitals, no setup, reasonable pricing. Vendor lock-in, but sometimes that's fine.
-
-**Nothing** is also valid. For a portfolio, you might not need analytics at all. Build it, ship it, move on.
-
----
+The Web Vitals data is the part I use in [Part 8](/blog/building-portfolio-part-8-performance), which is about making the site fast.

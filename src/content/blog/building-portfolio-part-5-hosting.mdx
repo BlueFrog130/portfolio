@@ -1,10 +1,10 @@
-import ogImage from 'virtual:og-image?title=Hosting on Cloudflare Workers&description=Deploying a portfolio on Cloudflare Workers with Hono, D1 database, Workers AI, and the Vite Cloudflare plugin for local development.&tags=Cloudflare,Hono,Edge&type=blog&seriesPart=5&seriesTotalParts=9';
+import ogImage from 'virtual:og-image?title=Hosting a Portfolio on Cloudflare for $0 a Month&description=Static files, an API, a SQLite database and an LLM in one Worker on the free tier.&tags=Cloudflare,Hono,Edge&type=blog&seriesPart=5&seriesTotalParts=9';
 
 export const metadata = {
 	slug: 'building-portfolio-part-5-hosting',
-	title: 'Hosting on Cloudflare Workers',
+	title: 'Hosting a Portfolio on Cloudflare for $0 a Month',
 	description:
-		'Deploying a portfolio on Cloudflare Workers with Hono, D1 database, Workers AI, and the Vite Cloudflare plugin for local development.',
+		'Static files, an API, a SQLite database and an LLM, all in one Cloudflare Worker on the free tier. What the setup looks like and where the limits are.',
 	tags: ['Cloudflare', 'Hono', 'Edge'],
 	publishedAt: '2025-12-16T12:00:00.000Z',
 	featuredImage: ogImage,
@@ -17,45 +17,27 @@ export const metadata = {
 	},
 };
 
-_Part 5 of the "Building a Modern Portfolio Without a Meta-Framework" series_
+This site has an API, a SQL database and a language model behind it, and I pay nothing to run it. All of it is one Cloudflare Worker, described by one config file.
 
----
+A static site didn't need any of that. I could have put the HTML on any free host and been done. But I wanted [analytics I controlled](/blog/building-portfolio-part-7-analytics) and [a chat that could talk about my projects](/blog/building-portfolio-part-6-ai-chat), and both of those need a server.
 
-My portfolio costs $0/month to host, runs in 300+ data centers, and has a SQLite database and LLM inference built in. That's not a sales pitch—it's what Cloudflare Workers gives you on the free tier.
+## One config file
 
-I didn't choose Workers because it's the easiest option. I chose it because it lets me run real backend code at the edge with tight integration between compute, storage, and AI—all from a single vendor.
-
-## Why Edge?
-
-Traditional hosting means your server runs in one region. A user in Tokyo hitting a server in Virginia adds 150ms+ of latency before your code even starts running.
-
-Edge computing flips this: your code runs in data centers around the world, close to wherever your users are. Cloudflare has over 300 locations globally. When someone visits my portfolio, the Worker handling the request runs in the nearest data center.
-
-For a portfolio site, this might be overkill. But the same architecture scales to applications serving millions of users, and I wanted to understand how it works.
-
-## The Stack
-
-The backend consists of three Cloudflare services:
-
-- **Workers**: The serverless runtime that handles API requests
-- **D1**: A SQLite database at the edge for analytics storage
-- **Workers AI**: LLM inference for the project chat feature
-
-All configured in `wrangler.jsonc`:
+Here's `wrangler.jsonc` with the noise removed:
 
 ```jsonc
 {
 	"name": "portfolio",
-	"main": "./worker/index.ts",
+	"main": "./src/entry-worker.ts",
 	"compatibility_flags": ["nodejs_compat"],
 	"ai": {
 		"binding": "AI",
+		"remote": true,
 	},
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "portfolio-analytics",
-			"database_id": "...",
 			"migrations_dir": "./migrations",
 		},
 	],
@@ -66,19 +48,16 @@ All configured in `wrangler.jsonc`:
 }
 ```
 
-The `assets` configuration is key—it tells Cloudflare to serve static files from `dist/static` (our SSG output from [Part 3](/blog/building-portfolio-part-3-ssg)) and use our custom 404 page for missing routes. The Worker only handles `/api/*` routes; everything else is static HTML.
+`assets` points at the HTML from [the static build](/blog/building-portfolio-part-3-ssg). When a request matches a file, Cloudflare serves the file and my code never runs. Those requests are free and don't count toward any limit. The Worker is there for the API routes.
 
-## Hono: A Better Express for the Edge
+`DB` and `AI` are bindings. Cloudflare hands them to your code as objects, so there's no connection string and no API key to leak.
 
-[Hono](https://hono.dev/) is a minimal web framework built on Web Standards. It's like Express, but designed for edge runtimes instead of Node.js.
+## The API
+
+There are two routes, and [Hono](https://hono.dev/) handles both. If you've used Express it will look familiar, except that it's built on the standard `Request` and `Response` objects, and it's small enough that you won't think about its size.
 
 ```typescript
 import { Hono } from 'hono';
-
-export interface Env {
-	AI: Ai;
-	DB: D1Database;
-}
 
 const app = new Hono<{
 	Bindings: {
@@ -88,36 +67,17 @@ const app = new Hono<{
 }>();
 
 app.post('/api/analytics', async (c) => {
-	const db = c.env.DB;
-	// Handle request...
+	const db = c.env.DB; // typed as D1Database
+	// ...
 	return c.json({ success: true });
 });
 
 export default app;
 ```
 
-A few things to notice:
-
-- **TypeScript-first**: Bindings are typed, so `c.env.DB` knows it's a D1Database.
-- **Web Standard APIs**: Uses `Request`/`Response`, not Node's `req`/`res`.
-- **Tiny bundle**: Hono adds about 14KB to your Worker, compared to hundreds of KB for Express.
-
-The `c.env` pattern is how Cloudflare injects bindings—database connections, AI models, KV stores, etc. No environment variables, no connection strings. Just typed objects ready to use.
-
-## D1: SQLite at the Edge
-
-D1 is Cloudflare's serverless SQLite database. It's not a traditional database server—each request gets a connection to a SQLite file replicated globally. No connection pools, no cold-start latency for database connections, no separate infrastructure to manage.
-
-I'll cover the D1 schema and queries in detail in [Part 7](/blog/building-portfolio-part-7-analytics), where we build the analytics system. For now, the key thing to know: D1 bindings work exactly like AI bindings—typed objects on `c.env`, available instantly.
-
-## Request Validation with Zod
-
-Type safety doesn't stop at TypeScript. Runtime validation ensures the data matches what we expect:
+The chat route takes input from strangers and passes it to a model, so it checks the shape first with Zod:
 
 ```typescript
-import { validator } from 'hono/validator';
-import { z } from 'zod';
-
 const projectChatSchema = z.object({
 	sessionId: z.uuid(),
 	messages: z.array(
@@ -133,22 +93,34 @@ app.post(
 	validator('json', (value, c) => {
 		const parsed = projectChatSchema.safeParse(value);
 		if (!parsed.success) {
-			return c.text('Invalid request', 400);
+			return c.text('Invalid!', 400);
 		}
 		return parsed.data;
 	}),
 	async (c) => {
 		const { messages, sessionId } = c.req.valid('json');
-		// TypeScript knows messages is Message[] and sessionId is string
+		// ...
 	},
 );
 ```
 
-Hono's `validator` middleware integrates with Zod. If validation fails, the request is rejected before hitting the handler. If it passes, the validated data is available via `c.req.valid('json')` with full type inference.
+Notice that `role` only allows `user` and `assistant`. Nobody gets to send their own `system` message.
 
-## Cloudflare AI Integration
+## The database
 
-The chat feature uses Cloudflare's Workers AI to run Llama models at the edge:
+D1 is SQLite that Cloudflare runs for you. I like it for a project this size because it's SQL I already know and there's no server to look after.
+
+It's easy to assume it's copied everywhere the way the static files are. It isn't, at least by default. The database lives in one region, and a Worker on the other side of the world has to make that trip for every query. My analytics writes happen in the background, so nobody waits on them. If I were reading from D1 to render pages, I'd care a lot more.
+
+Migrations are numbered `.sql` files, and one command applies them:
+
+```bash
+wrangler d1 migrations apply portfolio-analytics --remote
+```
+
+## The model
+
+Calling an LLM looks like calling anything else on `c.env`:
 
 ```typescript
 const response = await c.env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
@@ -157,100 +129,38 @@ const response = await c.env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
 });
 ```
 
-No API keys, no external requests—the AI binding connects directly to Cloudflare's inference infrastructure. The model runs in the same network as the Worker, so latency is minimal.
+There are better models than Llama 4 Scout. For answering questions about a couple of pages of project notes, it's enough. [Part 6](/blog/building-portfolio-part-6-ai-chat) covers the prompt and the streaming.
 
-Streaming is essential for chat. Instead of waiting for the full response, we return the stream directly:
+## Running it all locally
 
-```typescript
-return c.body(response as ReadableStream, 200, {
-	'Content-Type': 'text/event-stream',
-});
-```
-
-The client receives tokens as they're generated, making the chat feel responsive even for longer answers.
-
-## The Vite Integration
-
-The magic that ties everything together is `@cloudflare/vite-plugin`. It lets you develop Workers with Vite's dev server:
+This is what sold me. Cloudflare has a [Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) that runs your Worker inside the Vite dev server:
 
 ```typescript
 // vite.config.ts
-import { cloudflare } from '@cloudflare/vite-plugin';
-
-export default defineConfig({
-	plugins: [
-		// ... other plugins
-		cloudflare({
-			viteEnvironment: { name: 'ssr' },
-		}),
-	],
-});
+cloudflare({
+	viteEnvironment: { name: 'ssr' },
+}),
 ```
 
-During development, `pnpm dev` starts Vite with hot module replacement for the React app AND the Worker. Change a Worker route, and it reloads instantly. The D1 binding works against a local SQLite file, so you can test database queries without hitting production.
+`pnpm dev` starts the React app and the API together, with hot reload for both. D1 uses a local SQLite file, so I can break things without touching production. The model is the exception. Setting `"remote": true` on the AI binding sends those calls to Cloudflare even in development, since I'm not running Llama 4 on my laptop.
 
-For production, the build outputs:
+Deploying is `pnpm build` and then `wrangler deploy`.
 
-- `dist/client/` - Browser bundles
-- `dist/server/` - Worker bundle (via Cloudflare plugin)
-- `dist/static/` - Pre-rendered HTML (via SSG script)
+## What free covers
 
-Cloudflare serves static files directly from their CDN. The Worker only runs for API routes.
+These are the free plan limits when I set this up:
 
-## Deployment
+| Service       | Free limit                                         |
+| ------------- | -------------------------------------------------- |
+| Workers       | 100,000 requests a day                             |
+| Static assets | Unlimited                                          |
+| D1            | 5 million rows read and 100,000 rows written a day |
+| Workers AI    | 10,000 "neurons" a day                             |
 
-Deploying is a single command:
+My traffic isn't close to any of them. Workers AI is the one to watch, because both endpoints are open and I haven't added rate limiting. Somebody with a script and a free afternoon could use up the day's allowance. On the free plan that means the chat stops working until tomorrow, which I can live with. On a paid plan it would mean a bill, and I'd put a rate limit in front of it first.
 
-```bash
-wrangler deploy
-```
+## Would I pick it again?
 
-Wrangler handles bundling the Worker, uploading static assets, and configuring bindings. The first deploy creates the Worker; subsequent deploys update it. Zero downtime, instant global rollout.
+Yes, for something like this. Vercel and Netlify would have handled the static part just as well, but I'd have needed a database and a model from somewhere else. A cheap VPS would work too, and then I'm the one patching it. AWS can do everything here, if you enjoy IAM policies.
 
-For database migrations:
-
-```bash
-wrangler d1 migrations apply portfolio-analytics --remote
-```
-
-D1 runs migrations in order, tracking which have been applied. Simple, familiar workflow.
-
-## Cost
-
-For a portfolio site, Cloudflare Workers is effectively free:
-
-- **Workers**: 100,000 requests/day on the free tier
-- **D1**: 5M rows read, 100K rows written per day free
-- **Workers AI**: Usage-based, but minimal for chat
-
-I'm nowhere near these limits. The entire infrastructure costs $0/month.
-
-## What I'd Change for Production
-
-This setup works great for a portfolio. For a production application, I'd add:
-
-- **Rate limiting**: Hono has middleware for this, or use Cloudflare's built-in rate limiting
-- **Authentication**: Workers integrates with Cloudflare Access for auth
-- **Queues**: For background processing that exceeds `waitUntil` limits
-- **Durable Objects**: For real-time features needing WebSockets or coordination
-
-## Alternatives I Considered
-
-**Vercel/Netlify**: Great developer experience, but less control over the runtime. Edge functions exist but feel bolted on.
-
-**AWS Lambda**: More powerful, but more complex. Cold starts, VPC configuration, IAM policies—overkill for a portfolio.
-
-**Fly.io**: Actual containers at the edge. More flexibility, but more ops work. Great for when you need full Node.js compatibility.
-
-**Self-hosted**: A VPS running Node would work fine. But I'd lose global distribution, automatic scaling, and the integrated database/AI features.
-
-## The Full Picture
-
-The backend is about 400 lines of TypeScript:
-
-- `worker/index.ts` - Hono app with API routes
-- `migrations/*.sql` - D1 schema
-
-That's it. No Docker, no Kubernetes, no infrastructure-as-code. Just a TypeScript file and a config. The infrastructure disappears so you can focus on what it enables.
-
----
+The downside is lock-in. The HTML would run anywhere, and Hono runs in most places, but D1 and Workers AI are Cloudflare's. Moving would mean replacing both. The backend is about 470 lines, so I'm not losing sleep over it.

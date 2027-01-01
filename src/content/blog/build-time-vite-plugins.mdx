@@ -1,295 +1,128 @@
-import ogImage from 'virtual:og-image?title=Build-Time Asset Generation with Custom Vite Plugins&description=Why the cheapest compute you have runs at build time — and how two custom plugins replaced runtime services&tags=Vite,Build Tools,TypeScript,Performance&type=blog';
+import ogImage from 'virtual:og-image?title=Generating OG Images at Build Time with a Vite Plugin&description=One import statement in, one PNG out. No headless browser, no image service.&tags=Vite,Build Tools,TypeScript,Performance&type=blog';
 
 export const metadata = {
 	slug: 'build-time-vite-plugins',
-	title: 'Build-Time Asset Generation with Custom Vite Plugins',
-	description: 'Why the cheapest compute you have runs at build time — and how two custom plugins replaced runtime services',
+	title: 'Generating OG Images at Build Time with a Vite Plugin',
+	description:
+		'Every post on this site gets its own share image from a single import statement. No headless browser, no image service, and nothing running in production.',
 	tags: ['Vite', 'Build Tools', 'TypeScript', 'Performance'],
 	publishedAt: '2026-03-10T09:00:00.000Z',
 	featuredImage: ogImage,
 	featured: true,
 	draft: false,
-	readTime: 11,
 };
 
-Your build server is the cheapest employee you'll ever hire — it works once and serves millions.
-
----
-
-Most web developers reach for runtime solutions by default. Need OG images? Spin up a serverless function. Need metadata from Markdown files? Parse it on every request.
-
-I took the opposite approach. My portfolio runs two custom Vite plugins that shift all of that work to build time — generating OG images as PNG files and extracting MDX metadata without full compilation. Total combined code: about 400 lines. No external services. No runtime overhead. No framework.
-
-Here's why that matters and how each one works.
-
----
-
-## The philosophy: build time is free compute
-
-Think about where your code runs. Runtime code executes on every single request — every page load, every user, every bot crawling your site. Build-time code runs once. Maybe twice if you messed up the deploy.
-
-The math isn't subtle:
-
-| | Build Time | Runtime |
-|---|---|---|
-| **Execution count** | Once per deploy | Once per request |
-| **Cost at scale** | Fixed | Linear |
-| **Failure blast radius** | Caught before deploy | Hits real users |
-| **Caching complexity** | None — it's already static | CDN config, invalidation, edge logic |
-| **Cold starts** | Irrelevant | Very relevant |
-
-Every computation you can move from runtime to build time is a computation that disappears from your production infrastructure entirely. No cold starts. No edge function limits. No "oh, the OG image service is down" at 2 AM.
-
-The question isn't "can I do this at runtime?" — it's "do I *need* to do this at runtime?"
-
----
-
-## The Vite plugin model
-
-Vite plugins are [Rollup plugins](https://rollupjs.org/plugin-development/) with extra hooks for dev server integration. The three hooks that matter most for build-time generation:
-
-- **`resolveId`** — intercepts module imports and decides what "file" they point to
-- **`load`** — provides the actual content for a resolved module
-- **`transform`** — modifies source code after it's been loaded
-
-The magic trick is **virtual modules**. When `resolveId` returns an ID that doesn't correspond to a file on disk, you've created a virtual module. The `load` hook then generates its content on the fly. From the rest of your application's perspective, it's just a regular import — TypeScript doesn't care whether the bytes came from a file or from a function.
-
-The convention is to prefix virtual module IDs with `\0` internally (which tells other plugins to leave them alone) while exposing a clean import path like `virtual:og-image` to application code.
-
----
-
-## Case study 1: generating OG images at import time
-
-This is the plugin I'm most proud of. Instead of using an external OG image service or a runtime endpoint, I generate Open Graph PNGs directly from import statements:
+If you share this post in Slack or on LinkedIn, the preview will show a card with the title and a short description in the sky over the Black Hills. I didn't make that card by hand. It came from the first line of this file:
 
 ```typescript
-import ogImage from 'virtual:og-image?title=My Post&description=A cool post&tags=React,Vite&type=blog';
-// ogImage is now a path to a generated PNG (or a data URL in dev)
+import shareCard from 'virtual:og-image?title=Generating OG Images...&tags=Vite,Build Tools&type=blog';
 ```
 
-The parameters are encoded right in the import path as query strings. The plugin intercepts these imports, renders an SVG template with the parameters, converts it to PNG, and emits the result as a build asset.
+There's no image at that path. A Vite plugin catches the import, draws an SVG from the parameters, converts it to a PNG and hands back the URL. It happens once, when the site builds.
 
-### How it works
+The usual way to do this is an endpoint that renders an image on request, like [`@vercel/og`](https://vercel.com/docs/og-image-generation). That makes sense when you can't know the images ahead of time. I know every title on this site before I deploy it, so an endpoint would be redrawing the same few pictures forever. And if rendering fails, the build fails, before anyone sees it.
 
-The `resolveId` hook catches anything starting with `virtual:og-image` and marks it as virtual:
+## How Vite lets you import something that doesn't exist
+
+A Vite plugin can hook into how imports are handled. Two of those hooks are enough here:
+
+- `resolveId` gets the import path and can claim it.
+- `load` gets a claimed path and returns the code for it.
+
+If you claim a path that isn't a file, you've made a virtual module. The rest of the app can't tell the difference.
+
+Claiming it takes a few lines:
 
 ```typescript
+const VIRTUAL_PREFIX = 'virtual:og-image';
+
 resolveId(id) {
-    if (id.startsWith(VIRTUAL_PREFIX)) {
-        return '\0' + id;
-    }
+	if (id.startsWith(VIRTUAL_PREFIX)) {
+		return '\0' + id;
+	}
+},
+```
+
+The `\0` is a convention from Rollup that tells other plugins to leave this one alone. TypeScript doesn't know about any of this, so it needs a `declare module 'virtual:og-image?*'` in a `.d.ts` file.
+
+## Drawing the card
+
+The part after the `?` is a query string, so `URLSearchParams` can parse it. The template is a function that returns a big SVG string. Here's the idea, with most of the decoration taken out:
+
+```typescript
+function generateSvg({ title }: OgImageParams): string {
+	const titleSvg = wrapText(title, 26)
+		.map(
+			(line, i) =>
+				`<text x="72" y="${118 + i * 80}" font-family="Overpass"
+					font-size="74" font-weight="700" fill="#12332c">
+					${escapeXml(line)}
+				</text>`,
+		)
+		.join('\n');
+
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+		<rect width="1200" height="630" fill="#bcd6dc"/>
+		${titleSvg}
+	</svg>`;
 }
 ```
 
-The `load` hook does the heavy lifting — parsing parameters, generating SVG, and rendering to PNG:
+Why SVG? I can write it by hand, and it doesn't need a browser to render. A lot of OG image setups take a screenshot with headless Chrome, and I didn't want Chrome in my build for the sake of some flat shapes and a few lines of text. The hills are the same SVG file the home page uses, dropped in behind the title.
+
+[resvg-js](https://github.com/yisibl/resvg-js) does the conversion. It's a Rust SVG renderer with Node bindings, and you can point it at a folder of fonts:
 
 ```typescript
-async load(id) {
-    if (!id.startsWith('\0' + VIRTUAL_PREFIX)) return;
+const resvg = new Resvg(svg, {
+	font: {
+		fontDirs: [FONTS_DIR],
+		loadSystemFonts: true,
+		defaultFontFamily: 'Overpass',
+	},
+});
 
-    const query = id.slice(('\0' + VIRTUAL_PREFIX).length);
-    const params = parseParams(query); // URLSearchParams under the hood
-    const hash = generateHash(params); // MD5 for cache busting
-    const fileName = `og-${hash}.png`;
+const pngBuffer = resvg.render().asPng();
+```
 
-    const svg = generateSvg(params);
+## Handing back a URL
 
-    // Convert SVG to PNG using resvg-js with custom fonts
-    const resvg = new Resvg(svg, {
-        font: {
-            fontDirs: [FONTS_DIR],
-            loadSystemFonts: true,
-            defaultFontFamily: 'Geist',
-        },
-    });
+This is the end of the `load` hook:
 
-    const pngData = resvg.render();
-    const pngBuffer = pngData.asPng();
-
-    if (isDev) {
-        // Dev mode: inline as data URL — no file I/O needed
-        const base64 = Buffer.from(pngBuffer).toString('base64');
-        return `export default "data:image/png;base64,${base64}"`;
-    }
-
-    // Production: emit as a hashed static asset
-    this.emitFile({
-        type: 'asset',
-        fileName: `assets/${fileName}`,
-        source: pngBuffer,
-    });
-
-    return `export default "/assets/${fileName}"`;
+```typescript
+if (isDev) {
+	const base64 = Buffer.from(pngBuffer).toString('base64');
+	return `export default "data:image/png;base64,${base64}"`;
 }
+
+this.emitFile({
+	type: 'asset',
+	fileName: `assets/og-${hash}.png`,
+	source: pngBuffer,
+});
+
+return `export default "/assets/og-${hash}.png"`;
 ```
 
-The SVG template itself handles dynamic text wrapping, tag pills with rounded rects, gradient backgrounds, series indicators with progress dots, and custom font rendering — all generated from a pure function. No browser. No Puppeteer. No headless Chrome.
+In production, `emitFile` adds the PNG to the build output and the module exports its path. In development there's no build output to add it to, so the whole image comes back as a data URL. The code importing it gets a string either way.
 
-### The dev mode trick
+The hash is made from the parameters, so a new title gets a new file name.
 
-Notice the `isDev` branch. In development, the plugin returns a base64 data URL instead of emitting a file. This means OG images work instantly in dev without any file system writes or static asset serving. You get the same import, the same type, the same behavior — just a different underlying representation. That's the kind of DX win that makes custom plugins worth writing.
+## Where it falls short
 
-### Content-hashed filenames
+**Text wrapping is a guess.** SVG doesn't wrap text, so `wrapText(title, 26)` breaks lines after 26 characters. It has no idea how wide those characters are. A title full of W's would run off the card. I picked a number low enough that it hasn't come up.
 
-The `generateHash` function creates an MD5 hash from the serialized parameters. Same title, same tags, same description — same filename. Change any parameter and you get a new hash, which busts CDN caches automatically. No cache invalidation logic needed.
+**It cuts things off without telling me.** Titles get three lines and descriptions get one or two. Anything after that is dropped. I should make that a build warning.
 
----
+**The hash doesn't know about the design.** It covers the parameters and a version number I bump by hand. If I change the drawing and forget to bump it, every image keeps its old name, and anything that cached the old one will keep showing it.
 
-## Case study 2: MDX metadata without MDX compilation
+**Data URLs are heavy.** Each image is over a hundred kilobytes, and base64 makes it bigger. With this few posts I don't notice it in development. With hundreds I'd write temp files instead.
 
-My portfolio uses MDX files for blog posts and project pages. Each file exports a `metadata` object with title, description, tags, and so on. But I also need to list all posts on index pages — and I don't want to compile every MDX file just to read its metadata.
+## The pattern is the useful part
 
-The `mdxMetadataPlugin` solves this with a `?metadata` query parameter convention:
+The whole plugin is 177 lines, and the SVG template is the biggest piece. The Vite part would fit on one screen.
 
-```typescript
-// Full MDX compilation — renders the entire document
-import Post from './my-post.mdx';
+I use the same trick to read a post's title and date without compiling the whole post. That one is an import ending in `?metadata`, and I wrote it up in [Reading MDX Metadata Without Compiling the MDX](/blog/building-portfolio-part-4-mdx).
 
-// Metadata only — skips MDX, just extracts the export
-import metadata from './my-post.mdx?metadata';
-```
+Before I write one of these, I check whether the work depends on anything I won't know until someone visits. If it doesn't, it can probably happen at build time. Then I check whether somebody has already done it well. I use existing plugins for syntax highlighting and MDX because those are deep problems and other people have put years into them. Drawing my own share card, in my own fonts, is only my problem, so I wrote it.
 
-Same file, two different import paths, two completely different behaviors.
-
-### The ?query pattern
-
-This pattern is more powerful than it looks. The `resolveId` hook strips the `?metadata` suffix, resolves the actual MDX file, then reattaches the query with a virtual prefix:
-
-```typescript
-resolveId(id, importer) {
-    if (id.endsWith(METADATA_QUERY)) {
-        const actualId = id.slice(0, -METADATA_QUERY.length);
-        return this.resolve(actualId, importer).then((resolved) => {
-            if (resolved) {
-                // Virtual prefix tells other plugins (including MDX) to skip this
-                return VIRTUAL_PREFIX + resolved.id + METADATA_QUERY;
-            }
-        });
-    }
-}
-```
-
-The `\0` prefix is doing critical work here. Without it, the MDX plugin would try to compile this import as a full MDX document. With it, only our plugin handles the resolution.
-
-### Regex extraction instead of AST parsing
-
-The `load` hook reads the raw MDX file and uses regex to extract just the metadata block and its imports:
-
-```typescript
-// Extract import statements (to support imports used in metadata)
-const importMatches = content.match(
-    /^import\s+.+\s+from\s+['"][^'"]+['"];?\s*$/gm
-);
-const imports = importMatches ? importMatches.join('\n') : '';
-
-// Extract the metadata export block
-const match = content.match(
-    /export\s+const\s+metadata\s*=\s*(\{[\s\S]*?\n\});/
-);
-```
-
-Why regex instead of a proper AST? Because it's fast and the input format is controlled. I write the metadata blocks. I know the shape. A full MDX parse for a 3000-word blog post takes measurable time — a regex match is effectively instant.
-
-### Computed read time
-
-The plugin also computes read time by stripping code blocks and HTML tags, then counting words:
-
-```typescript
-const words = content
-    .replace(/<[^>]+>/g, '')           // Remove HTML tags
-    .replace(/```[\s\S]*?```/g, '')    // Remove code blocks
-    .replace(/^import\s+.+$/gm, '')   // Remove imports
-    .replace(/^export\s+const\s+.*$/m, '') // Remove exports
-    .split(/\s+/).length;
-
-const readTime = Math.ceil(words / 200); // 200 WPM
-```
-
-This runs at build time, so the read time is baked into the metadata module. No runtime calculation needed.
-
-### HMR integration
-
-The `handleHotUpdate` hook ensures that when you edit an MDX file, both the content module and its metadata module get invalidated:
-
-```typescript
-handleHotUpdate({ file, server, modules }) {
-    if (file.endsWith('.mdx')) {
-        const metadataModuleId = VIRTUAL_PREFIX + file + METADATA_QUERY;
-        const metadataModule =
-            server.moduleGraph.getModuleById(metadataModuleId);
-        if (metadataModule) {
-            return [...modules, metadataModule];
-        }
-    }
-}
-```
-
-Edit the title in your MDX file, save, and the blog index updates instantly. Build-time thinking doesn't mean sacrificing dev experience.
-
----
-
-## Composing plugins together
-
-Both plugins slot into the Vite config as a flat list:
-
-```typescript
-plugins: [
-    ssrDevPlugin(),
-    tailwindcss(),
-    ogImagePlugin(),
-    mdxMetadataPlugin(),
-    mdx({ remarkPlugins: [gfm], rehypePlugins: [[rehypeStarryNight, ...]] }),
-    react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
-],
-```
-
-Order matters — both the OG image and MDX metadata plugins use `enforce: 'pre'` so they resolve virtual modules before other plugins try to handle them. The MDX metadata plugin needs to intercept `?metadata` imports before the MDX plugin tries to compile them as full documents.
-
-The beauty of this model is composability. Each plugin is a self-contained ~100-300 line file with no dependencies on the other. The OG image plugin doesn't know about MDX. The MDX metadata plugin doesn't know about OG images. They both just hook into Vite's pipeline at the right points.
-
----
-
-## What I got wrong
-
-This approach isn't without rough edges.
-
-**Regex metadata extraction is fragile.** My regex pattern for pulling `metadata` out of MDX files assumes a specific formatting convention — the closing `};` must be at the start of a line. If I ever write metadata that breaks that pattern, the build fails silently with a confusing error. A proper AST approach would be more robust, but I've chosen speed over safety here because I control the input. That trade-off gets worse if anyone else ever contributes content.
-
-**SVG text layout is painful.** The OG image plugin does manual text wrapping with character counting — `wrapText(title, 35)`. This is a rough approximation because characters aren't monospaced. A title with lots of "W"s will overflow differently than one with lots of "i"s. I've tuned the character limits conservatively, but it's never going to be pixel-perfect without actual font metrics.
-
-**Dev mode data URLs are large.** A 1200x630 PNG as a base64 data URL is not small. It works fine for development, but if you had dozens of OG images loading simultaneously, you'd feel it in your dev server's memory usage. For my portfolio with a handful of posts, this is irrelevant. For a site with hundreds of pages, you'd want to write temp files instead.
-
----
-
-## When to write your own vs use existing
-
-Not every build-time need warrants a custom plugin. Here's my rough heuristic:
-
-**Write your own when:**
-- The problem is specific to your project's conventions (like my MDX metadata shape)
-- Existing solutions require runtime infrastructure you don't want to maintain
-- The plugin is under 300 lines and the scope is clearly bounded
-- You need tight integration with your dev server (HMR, middleware)
-
-**Use existing solutions when:**
-- The problem is well-solved by established tools (image optimization, CSS processing)
-- The implementation requires deep domain expertise (font rendering, code highlighting)
-- Multiple people need to maintain it and documentation matters
-- The scope is likely to grow beyond your initial estimate
-
-I use [rehype-starry-night](https://github.com/rehypejs/rehype-starry-night) for syntax highlighting and [@resvg/resvg-js](https://github.com/nicedaycode/resvg-js) for SVG-to-PNG rendering. I didn't write those — they're complex, well-tested libraries. But the *orchestration* — deciding when to render, what to render, and how to expose the result to application code — that's where custom plugins shine.
-
-The plugin API is the boundary. The hooks are the contract. Everything inside the plugin is your code, your conventions, your trade-offs. Everything outside is just standard imports.
-
----
-
-## The takeaway
-
-Custom Vite plugins are simpler than they seem. The core pattern — `resolveId` to intercept, `load` to generate, `transform` to modify — covers an enormous range of use cases. Virtual modules let you generate code from thin air. Query parameters let you parameterize that generation. And the dev/prod split means you can optimize for DX and performance independently.
-
-Build time is the cheapest compute you have. Use it.
-
-If you're building something similar or want to dig into the source, the full code for both plugins is in my [portfolio repository](https://github.com/BlueFrog130/portfolio). Reach out on [LinkedIn](https://www.linkedin.com/in/adam-grady/) or [GitHub](https://github.com/BlueFrog130) if you want to talk about build tooling — I have opinions.
-
----
+The code for both plugins is in [my portfolio repo](https://github.com/BlueFrog130/portfolio).
