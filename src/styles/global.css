@@ -48,6 +48,7 @@
 	/* Dusk, then night in Sioux Falls */
 	--color-plum: #4b3565;
 	--color-night: #232648;
+	--color-suburb: #2d4a58;
 	--color-river: #264a68;
 	--color-lamp: #f6c795;
 	--color-cream: #fff8e6;
@@ -160,6 +161,20 @@ main:focus-visible {
 	stroke: var(--color-straw);
 	stroke-width: calc(var(--road) * 0.06);
 	stroke-dasharray: 26 20;
+}
+
+.road-join {
+	position: absolute;
+	top: -4px;
+	width: calc(var(--road) * 1.15);
+	height: 8px;
+	translate: -50%;
+	background: linear-gradient(
+		90deg,
+		#ecdcb0 6.52%,
+		#414b57 6.52% 93.48%,
+		#ecdcb0 93.48%
+	);
 }
 
 /* Pages change with a quick fade. Screenshots travel between pages. */

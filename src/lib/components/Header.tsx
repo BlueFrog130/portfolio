@@ -11,10 +11,20 @@ const navItems = [
 	{ href: '/#contact', label: 'Contact', section: 'contact' },
 ];
 
+/** The bar takes the colour of the land under it. Other pages use the plain one. */
+const tones: Record<string, string> = {
+	sky: 'bg-sky text-ink',
+	pine: 'bg-pine text-cream',
+	wheat: 'bg-wheat text-ink',
+	plum: 'bg-plum text-cream',
+	night: 'bg-night text-cream',
+};
+
 /** Which landing page section is on screen, and whether the page has scrolled */
 function useScrollPosition(path: string) {
 	const [scrolled, setScrolled] = useState(false);
 	const [section, setSection] = useState('');
+	const [tone, setTone] = useState('');
 
 	useEffect(() => {
 		const update = () => {
@@ -25,18 +35,22 @@ function useScrollPosition(path: string) {
 				return element && element.getBoundingClientRect().top < line;
 			});
 			setSection(current?.section ?? '');
+			const under = [
+				...document.querySelectorAll<HTMLElement>('[data-header]'),
+			].findLast((land) => land.getBoundingClientRect().top < 36);
+			setTone(under?.dataset.header ?? '');
 		};
 		update();
 		window.addEventListener('scroll', update, { passive: true });
 		return () => window.removeEventListener('scroll', update);
 	}, [path]);
 
-	return { scrolled, section };
+	return { scrolled, section, tone };
 }
 
 export function Header() {
 	const { path } = useRouter();
-	const { scrolled, section } = useScrollPosition(path);
+	const { scrolled, section, tone } = useScrollPosition(path);
 	const menu = useRef<HTMLDialogElement>(null);
 
 	const isCurrent = (item: (typeof navItems)[number]) => {
@@ -57,7 +71,7 @@ export function Header() {
 		<header
 			className={clsx(
 				'fixed inset-x-0 top-0 z-30 transition-colors duration-200',
-				scrolled && 'bg-mist',
+				scrolled && (tones[tone] ?? 'bg-mist'),
 			)}
 		>
 			<nav

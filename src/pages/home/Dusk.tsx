@@ -25,7 +25,11 @@ const keepLastWord = (title: string) =>
 
 export function Dusk() {
 	return (
-		<section data-road="dusk" className="relative bg-plum text-cream">
+		<section
+			data-road="dusk"
+			data-header="plum"
+			className="relative bg-plum text-cream"
+		>
 			<div className="absolute inset-x-0 top-0 h-72 lg:h-96">
 				<Land layers={sunset} roll={3} />
 			</div>

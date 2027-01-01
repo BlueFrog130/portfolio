@@ -19,12 +19,16 @@ const downhill: Layer[] = [
 
 export function Foothills() {
 	return (
-		<section data-road="foothills" className="relative text-cream">
+		<section
+			data-road="foothills"
+			data-header="pine"
+			className="relative text-cream"
+		>
 			<Land layers={forest} />
 			<div className="absolute inset-x-0 bottom-0 h-72 lg:h-88">
 				<Land layers={downhill} roll={3} />
 			</div>
-			<Road road={roads.foothills} />
+			<Road road={roads.foothills} first />
 			<img
 				src="/scene/treeline.svg"
 				alt=""
@@ -36,8 +40,8 @@ export function Foothills() {
 				src="/scene/pines.svg"
 				alt=""
 				width={420}
-				height={1200}
-				className="absolute top-[18%] left-[67%] hidden h-[33%] w-[13%] object-cover object-top xl:block"
+				height={570}
+				className="absolute top-[17%] left-[66%] hidden w-[13%] xl:block"
 			/>
 			<div className="page-width relative z-20 pt-52 pb-72 lg:pt-64 lg:pb-96">
 				<div className="max-w-[46rem] pr-14 lg:max-w-[min(46rem,60vw)] lg:pr-0">

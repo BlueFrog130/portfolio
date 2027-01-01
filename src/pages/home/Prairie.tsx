@@ -37,7 +37,7 @@ export function Prairie() {
 	const [asking, setAsking] = useState<Project | null>(null);
 
 	return (
-		<section data-road="prairie" className="relative">
+		<section data-road="prairie" data-header="wheat" className="relative">
 			<Land layers={fields} roll={0.5} />
 			<div className="absolute inset-x-0 top-0 h-44">
 				<Land layers={edgeOfTheFields} roll={4} />

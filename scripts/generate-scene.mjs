@@ -169,40 +169,45 @@ function hills() {
 	save('hills', 1920, 640, art);
 }
 
-/** Pines that stand in front of the road where it leaves the hills */
+/**
+ * The wooded rise the road comes out from behind. The rise is the same green as
+ * the ground, so it only shows where it covers the road.
+ */
 function treeline() {
 	const r = random(8);
-	const trees = Array.from({ length: 26 }, (_, i) => [
-		20 + i * 23 + r.range(-9, 9),
-		150 + r.range(-12, 44) * (1 - Math.abs(i - 12.5) / 16),
-		r.range(84, 138),
+	const trees = Array.from({ length: 38 }, (_, i) => [
+		16 + i * 15.9 + r.range(-7, 7),
+		160 + r.range(-34, 12) - 26 * Math.abs((i - 18.5) / 18.5) ** 2,
+		r.range(84, 142),
 	]).sort((a, b) => a[1] - b[1]);
 	save(
 		'treeline',
 		620,
 		210,
-		trees.map(([x, y, h]) => pine(x, y, h, '#143a32', '#0f2e28')).join(''),
+		'<path fill="#1c4a40" d="M90 40H530V140Q430 196 310 196T90 140Z"/>' +
+			trees.map(([x, y, h]) => pine(x, y, h, '#143a32', '#0f2e28')).join(''),
 	);
 }
 
-/** A stand of pines that thins out downhill */
+/** A stand of pines beside the road, thinning out downhill */
 function pines() {
 	const r = random(17);
 	const trees = [];
-	for (let i = 0; i < 150; i++) {
-		const y = r.range(110, 1180);
-		const x = r.range(24, 396);
-		if (r.next() > 1.05 - y / 1250) continue;
-		trees.push([x, y, r.range(70, 128)]);
+	for (let i = 0; i < 90; i++) {
+		const k = r.next();
+		const y = 120 + k * 430;
+		if (r.next() > 1.1 - k * 0.75) continue;
+		// Lower trees keep left, since the road bends in from the right
+		trees.push([r.range(24, 396 - k * 190), y, r.range(70, 124)]);
 	}
 	trees.sort((a, b) => a[1] - b[1]);
 	save(
 		'pines',
 		420,
-		1200,
+		570,
 		trees
 			.map(([x, y, h]) => {
-				const k = y / 1200;
+				const k = y / 900;
 				return pine(
 					x,
 					y,
@@ -357,9 +362,136 @@ function bush(r, x, y, scale = 1) {
 	return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(r.range(22, 36) * scale)}" ry="${n(r.range(16, 25) * scale)}" fill="${fill}"/>`;
 }
 
+/** A small house seen from above, with a porch light on */
+function house(r, x, y, size) {
+	const wall = r.pick(['#8d7fb0', '#a58aa6', '#7f86b3', '#b3949c']);
+	const roof = r.pick(['#4a3f72', '#553a5e', '#3f4774']);
+	const [w, h, d] = [size, size * 0.46, size * 0.5];
+	const at = (px, py) => [x + px * w, y + py * size];
+	return (
+		shape(
+			[at(0, 0), at(0, -0.46), at(0.3, -0.84), at(0.6, -0.46), at(0.6, 0)],
+			wall,
+		) +
+		shape(
+			[
+				at(0.6, 0),
+				[x + w * 0.6, y - h],
+				[x + w * 0.6 + d, y - h - d * 0.3],
+				[x + w * 0.6 + d, y - d * 0.3],
+			],
+			mix(wall, '#14142e', 0.4),
+		) +
+		shape(
+			[
+				at(0.3, -0.9),
+				[x + w * 0.3 + d, y - size * 0.9 - d * 0.3],
+				[x + w * 0.66 + d, y - size * 0.42 - d * 0.3],
+				at(0.66, -0.42),
+			],
+			roof,
+		) +
+		shape(
+			[
+				at(0.3, -0.9),
+				at(0.66, -0.42),
+				at(0.6, -0.4),
+				at(0.3, -0.78),
+				at(0, -0.4),
+				at(-0.06, -0.42),
+			],
+			mix(roof, '#ffffff', 0.22),
+		) +
+		`<path fill="${LIT}" d="M${n(x + w * 0.12)} ${n(y - size * 0.34)}h${n(w * 0.15)}v${n(size * 0.17)}h${n(-w * 0.15)}Z"/>` +
+		`<path fill="${r.next() < 0.6 ? LIT : '#5b5488'}" d="M${n(x + w * 0.38)} ${n(y - size * 0.34)}h${n(w * 0.13)}v${n(size * 0.34)}h${n(-w * 0.13)}Z"/>`
+	);
+}
+
+function streetLight(x, y, arm, size) {
+	return `<path d="M${x} ${y}v${n(-62 * size)}q0-${n(10 * size)} ${n(10 * arm * size)}-${n(10 * size)}h${n(8 * arm * size)}" fill="none" stroke="#9a92c4" stroke-width="${n(3.5 * size)}"/><circle cx="${n(x + 20 * arm * size)}" cy="${n(y - 70 * size)}" r="${n(5.5 * size)}" fill="${LIT}"/><circle cx="${n(x + 20 * arm * size)}" cy="${n(y - 70 * size)}" r="${n(17 * size)}" fill="${LIT}" opacity=".18"/>`;
+}
+
+/**
+ * The edge of town: fields, then houses along side streets that meet the road.
+ * It gets busier on the way down to the towers, so the road is plainly on land.
+ */
+function outskirts(r) {
+	let art = '';
+	// Fields and blocks, each a shade apart, carrying on behind the towers
+	for (const [y, fill] of [
+		[30, '#31505a'],
+		[150, '#2b4553'],
+		[265, '#33515c'],
+		[385, '#2c4654'],
+		[520, '#304c5a'],
+		[640, '#293f50'],
+	]) {
+		art += `<path fill="${fill}" d="M0 920V${y + 18}Q260 ${y - 26} 620 ${y + 6}T1240 ${y}T1920 ${y + 14}V920Z"/>`;
+	}
+	// Side streets
+	const streets = [
+		['M960 205C760 196 560 232 300 214S60 240-20 232', 15],
+		['M960 292C1160 284 1380 320 1620 300S1860 322 1940 312', 18],
+		['M960 408C740 398 520 436 280 420S40 440-20 434', 22],
+		['M960 470C1180 462 1420 500 1660 484S1880 500 1940 494', 24],
+	];
+	for (const [d, width] of streets)
+		art +=
+			`<path d="${d}" fill="none" stroke="#c9bfa6" stroke-width="${width + 4}" opacity=".6"/>` +
+			`<path d="${d}" fill="none" stroke="#414b57" stroke-width="${width}"/>`;
+	// Houses sit along the far side of each street, with trees in between
+	const things = [];
+	for (const [y, from, to, size, chance] of [
+		[90, 180, 860, 26, 0.25],
+		[120, 1080, 1760, 27, 0.25],
+		[196, 40, 850, 34, 0.55],
+		[278, 1070, 1900, 40, 0.7],
+		[262, 60, 850, 38, 0.55],
+		[350, 1070, 1900, 44, 0.65],
+		[396, 20, 850, 50, 0.9],
+		[452, 1080, 1900, 54, 0.9],
+		[478, 20, 850, 54, 0.85],
+	]) {
+		for (
+			let x = from + r.range(0, 30);
+			x < to - size;
+			x += size * r.range(1.75, 2.5)
+		) {
+			const at = y + r.range(-7, 7);
+			if (r.next() < chance) things.push([at, house(r, x, at, size)]);
+			else
+				things.push([
+					at,
+					r.next() < 0.5
+						? pine(
+								x + size / 2,
+								at,
+								size * r.range(1, 1.5),
+								'#1d3a40',
+								'#183138',
+							)
+						: bush(r, x + size / 2, at - size * 0.25, size / 62),
+				]);
+		}
+	}
+	art += things
+		.sort((a, b) => a[0] - b[0])
+		.map((thing) => thing[1])
+		.join('');
+	for (const [y, size] of [
+		[150, 0.5],
+		[265, 0.62],
+		[375, 0.75],
+		[485, 0.88],
+	])
+		art += streetLight(854, y, 1, size) + streetLight(1066, y, -1, size);
+	return art;
+}
+
 function city() {
 	const r = random(51);
-	const ground = '#232648';
+	const ground = '#293f50';
+	const town = outskirts(random(64));
 	let art = '';
 	// Lit-up blocks at the back, then the front row. The middle is left open
 	// because the road comes through it.
@@ -377,7 +509,6 @@ function city() {
 	back.forEach(([x, w, h], i) => {
 		art += building(x, 430, w, h, '#4d4480', 40 + i, { lit: 0.42 });
 	});
-	art += `<path d="M-10 560V446Q300 404 620 430T1300 424T1930 440V560Z" fill="${mix(ground, '#4d4480', 0.2)}"/>`;
 	art += cathedral(664, 462);
 	const front = [
 		[40, 112, 168],
@@ -406,10 +537,9 @@ function city() {
 		[842, 506],
 		[1076, 506],
 	]) {
-		const arm = x < 960 ? 1 : -1;
-		art += `<path d="M${x} ${y}v-62q0-10 ${10 * arm}-10h${8 * arm}" fill="none" stroke="#8c83b8" stroke-width="3.5"/><circle cx="${x + 20 * arm}" cy="${y - 70}" r="5.5" fill="${LIT}"/><circle cx="${x + 20 * arm}" cy="${y - 70}" r="17" fill="${LIT}" opacity=".16"/>`;
+		art += streetLight(x, y, x < 960 ? 1 : -1, 1);
 	}
-	save('city', 1920, 560, art);
+	save('city', 1920, 920, `${town}<g transform="translate(0 360)">${art}</g>`);
 }
 
 // ------------------------------------------------------------------ The falls
@@ -422,9 +552,14 @@ function falls() {
 	const W = 1920;
 	const H = 620;
 	const r = random(97);
-	const ROCK = ['#dba29c', '#cf918f', '#c38285', '#b5727b'];
-	const FACE = ['#b46d77', '#a5606d', '#955463', '#85495a'];
-	const CRACK = '#5d3048';
+	// Pink quartzite after dark
+	const atNight = (colour) => mix(colour, '#2b2a5e', 0.4);
+	const ROCK = ['#dba29c', '#cf918f', '#c38285', '#b5727b'].map(atNight);
+	const FACE = ['#b46d77', '#a5606d', '#955463', '#85495a'].map(atNight);
+	const CRACK = '#33203f';
+	const EDGE = '#e3b3bd';
+	const RIVER = '#6f97b8';
+	const WATER = '#b3cbdc';
 
 	const ledges = [
 		{ y: 86, drop: 44, falls: [[900, 1180]] },
@@ -511,7 +646,7 @@ function falls() {
 			const x = r.range(0, W);
 			const y = above(x) + (ledge.lip(x) - above(x)) * r.range(0.2, 0.85);
 			const long = r.range(24, 92);
-			art += `<path d="M${n(x)} ${n(y)}l${n(long * 0.45)} ${n(r.range(-5, 3))}l${n(long * 0.55)} ${n(r.range(-2, 5))}" stroke="${mix(ROCK[index], r.next() < 0.5 ? CRACK : '#ffe3d6', 0.42)}" stroke-width="2.6" fill="none"/>`;
+			art += `<path d="M${n(x)} ${n(y)}l${n(long * 0.45)} ${n(r.range(-5, 3))}l${n(long * 0.55)} ${n(r.range(-2, 5))}" stroke="${mix(ROCK[index], r.next() < 0.5 ? CRACK : EDGE, 0.42)}" stroke-width="2.6" fill="none"/>`;
 		}
 		return art;
 	}
@@ -523,11 +658,11 @@ function falls() {
 		const [c, d] = end.falls[to];
 		const [y0, y1] = [start.foot((a + b) / 2) - 8, end.lip((c + d) / 2) + 6];
 		const m = (y0 + y1) / 2;
-		let art = `<path fill="#a8cbdc" d="M${a - 12} ${n(y0)}C${a - 16} ${n(m)} ${c - 6} ${n(m)} ${c} ${n(y1)}H${d}C${d + 6} ${n(m)} ${b + 16} ${n(m)} ${b + 12} ${n(y0)}Z"/>`;
+		let art = `<path fill="${RIVER}" d="M${a - 12} ${n(y0)}C${a - 16} ${n(m)} ${c - 6} ${n(m)} ${c} ${n(y1)}H${d}C${d + 6} ${n(m)} ${b + 16} ${n(m)} ${b + 12} ${n(y0)}Z"/>`;
 		for (let i = 0; i < 9; i++) {
 			const k = r.range(0.06, 0.94);
 			const [x0, x1] = [a + (b - a) * k, c + (d - c) * k];
-			art += `<path d="M${n(x0)} ${n(y0 + 12)}C${n(x0)} ${n(m)} ${n(x1)} ${n(m)} ${n(x1)} ${n(y1)}" stroke="${r.pick(['#d9ebf1', '#eef7f9', '#86b2c9'])}" stroke-width="${r.pick([2.5, 3.5, 5])}" fill="none" stroke-linecap="round" stroke-dasharray="${n(r.range(26, 70))} ${n(r.range(10, 34))}"/>`;
+			art += `<path d="M${n(x0)} ${n(y0 + 12)}C${n(x0)} ${n(m)} ${n(x1)} ${n(m)} ${n(x1)} ${n(y1)}" stroke="${r.pick([WATER, '#dfeaf1', '#55809f'])}" stroke-width="${r.pick([2.5, 3.5, 5])}" fill="none" stroke-linecap="round" stroke-dasharray="${n(r.range(26, 70))} ${n(r.range(10, 34))}"/>`;
 		}
 		return art;
 	}
@@ -543,7 +678,7 @@ function falls() {
 			const br = ledge.foot(b) + block.foot;
 			const fill = mix(
 				FACE[index],
-				r.pick(['#e9b3a6', '#4b2440']),
+				r.pick(['#a5809c', '#2f1f45']),
 				r.range(0, 0.16),
 			);
 			art += shape(
@@ -563,7 +698,7 @@ function falls() {
 					[b - 4, tr + 8],
 					[a + 3, tl + 9],
 				],
-				mix(fill, '#ffdccb', 0.5),
+				mix(fill, EDGE, 0.5),
 			);
 			const split = a + (b - a) * r.range(0.3, 0.7);
 			art += `<path d="M${n(split)} ${n((tl + tr) / 2 + 12)}l${n(r.range(-5, 5))} ${n(ledge.drop * r.range(0.35, 0.72))}" stroke="${mix(fill, CRACK, 0.55)}" stroke-width="2.6" fill="none"/>`;
@@ -579,12 +714,12 @@ function falls() {
 			const spread = ledge.drop * 0.16;
 			const lip = along(a, b, (x) => ledge.lip(x) + 3 + 4 * Math.sin(x / 17));
 			const foot = along(a - spread, b + spread, (x) => ledge.foot(x) + 7);
-			art += shape([...lip, ...foot.reverse()], '#dcecf2');
+			art += shape([...lip, ...foot.reverse()], WATER);
 			for (let x = a + 5; x < b - 3; x += r.range(7, 15)) {
 				const k = ((x - a) / (b - a) - 0.5) * 2;
 				const y = ledge.lip(x) + r.range(4, 20);
 				const length = (ledge.foot(x) - y) * r.range(0.45, 1);
-				art += `<path d="M${n(x)} ${n(y)}q${n(k * 2)} ${n(length * 0.4)} ${n(k * spread * 0.9)} ${n(length)}" stroke="${r.pick(['#ffffff', '#ffffff', '#a8cbdc', '#bcd8e4', '#8ab4ca'])}" stroke-width="${r.pick([2.5, 4, 5.5])}" fill="none" stroke-linecap="round"/>`;
+				art += `<path d="M${n(x)} ${n(y)}q${n(k * 2)} ${n(length * 0.4)} ${n(k * spread * 0.9)} ${n(length)}" stroke="${r.pick(['#eef4f8', '#dbe7ef', '#8fb0c8', '#9dbad0', '#6f97b8'])}" stroke-width="${r.pick([2.5, 4, 5.5])}" fill="none" stroke-linecap="round"/>`;
 			}
 			// A dry rock or two parting the water on the wider falls
 			if (b - a > 240) {
@@ -607,12 +742,12 @@ function falls() {
 						[x + 21, y + 13],
 						[x - 6, y + 17],
 					],
-					mix(FACE[index], '#ffdccb', 0.5),
+					mix(FACE[index], EDGE, 0.5),
 				);
 			}
 			// Spray where it lands
 			for (let x = a - spread - 4; x < b + spread + 8; x += r.range(13, 24)) {
-				art += `<ellipse cx="${n(x)}" cy="${n(ledge.foot(x) + 8 + r.range(-4, 5))}" rx="${n(r.range(12, 24))}" ry="${n(r.range(5, 10))}" fill="${r.pick(['#ffffff', '#f3fafb', '#dcecf2'])}"/>`;
+				art += `<ellipse cx="${n(x)}" cy="${n(ledge.foot(x) + 8 + r.range(-4, 5))}" rx="${n(r.range(12, 24))}" ry="${n(r.range(5, 10))}" fill="${r.pick(['#f4f8fa', '#dfeaf1', WATER])}"/>`;
 			}
 		}
 		return art;
@@ -633,14 +768,14 @@ function falls() {
 		]);
 		const ridgeLine = [x + size * 0.1, y - size * 0.08];
 		return (
-			shape(lump, '#955463') +
-			shape([lump[0], lump[1], lump[2], lump[3], lump[4], ridgeLine], '#cb8d8d')
+			shape(lump, FACE[2]) +
+			shape([lump[0], lump[1], lump[2], lump[3], lump[4], ridgeLine], ROCK[1])
 		);
 	}
 
 	let art = top(0);
 	// Upstream, the river comes round from behind the trees
-	art += `<path fill="#a8cbdc" d="M1120-10C1150 30 900 40 900 ${n(ledges[0].lip(900) + 6)}H1180C1180 50 1400 30 1380-10Z"/><path d="M1180-4C1190 40 980 44 966 88M1280-4C1290 46 1090 50 1080 92M1330 2C1330 40 1150 56 1140 84" stroke="#dcecf2" stroke-width="4" stroke-dasharray="46 18" stroke-linecap="round" fill="none"/>`;
+	art += `<path fill="${RIVER}" d="M1120-10C1150 30 900 40 900 ${n(ledges[0].lip(900) + 6)}H1180C1180 50 1400 30 1380-10Z"/><path d="M1180-4C1190 40 980 44 966 88M1280-4C1290 46 1090 50 1080 92M1330 2C1330 40 1150 56 1140 84" stroke="${WATER}" stroke-width="4" stroke-dasharray="46 18" stroke-linecap="round" fill="none"/>`;
 	ledges.forEach((_, i) => {
 		if (i < ledges.length - 1) {
 			art += top(i + 1);
@@ -670,6 +805,14 @@ function falls() {
 	for (let i = 0; i < 46; i++) {
 		art += `<path d="M${n(r.range(0, 1840))} ${n(r.range(522, 612))}h${n(r.range(30, 130))}" stroke="#5f8aa6" stroke-width="3" stroke-linecap="round" opacity=".5"/>`;
 	}
+	// Lamplight from the street above
+	for (const [x, y] of [
+		[300, 46],
+		[640, 52],
+		[1500, 44],
+		[1760, 56],
+	])
+		art += `<ellipse cx="${x}" cy="${y}" rx="150" ry="30" fill="${LIT}" opacity=".13"/><ellipse cx="${x}" cy="${y}" rx="80" ry="16" fill="${LIT}" opacity=".15"/>`;
 	// Brush along the top of the rocks and down both banks
 	for (let x = -10; x < W + 20; x += 30)
 		if (x < 1090 || x > 1400) art += bush(r, x, 6 + r.range(-6, 10));

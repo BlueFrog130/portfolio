@@ -48,7 +48,8 @@ export function Truck() {
 			// Look a little way ahead and behind so the turns are smooth
 			const turn = Math.atan2(across(y - 14) - across(y + 14), 28);
 			const leg = legs.find((l) => y < l.top + l.height);
-			element.style.opacity = '1';
+			// It drives out from behind the trees, rather than waiting among them
+			element.style.opacity = y > 60 ? '1' : '0';
 			element.style.transform = `translateX(${x}px) rotate(${turn}rad)`;
 			element.dataset.lights =
 				!leg || ['dusk', 'arrival', 'city'].includes(leg.name) ? 'on' : 'off';

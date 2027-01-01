@@ -2,8 +2,6 @@ import { toPath, type Road as RoadShape, type RoadPair } from './roads';
 
 function Lane({ road, className }: { road: RoadShape; className: string }) {
 	const d = toPath(road);
-	const early = (by: number) =>
-		`M${road.start[0]} ${-by}V0${d.slice(d.indexOf('C'))}`;
 	return (
 		<svg
 			className={`road ${className}`}
@@ -11,20 +9,35 @@ function Lane({ road, className }: { road: RoadShape; className: string }) {
 			preserveAspectRatio="none"
 			aria-hidden="true"
 		>
-			{/* Each layer starts a hair early and covers the end of the one below,
-			    so the join with the road above it doesn't show */}
-			<path className="shoulder" d={early(0.15)} />
-			<path className="asphalt" d={early(0.3)} />
+			<path className="shoulder" d={d} />
+			<path className="asphalt" d={d} />
 			<path className="centre-line" d={d} />
 		</svg>
 	);
 }
 
-export function Road({ road }: { road: RoadPair }) {
+/** A short patch of road over the line where this section meets the one above */
+function Join({ road, className }: { road: RoadShape; className: string }) {
+	return (
+		<div
+			className={`road-join ${className}`}
+			style={{ left: `${road.start[0]}%` }}
+			aria-hidden="true"
+		/>
+	);
+}
+
+export function Road({ road, first }: { road: RoadPair; first?: boolean }) {
 	return (
 		<>
 			<Lane road={road.wide} className="hidden lg:block" />
 			<Lane road={road.narrow} className="lg:hidden" />
+			{!first && (
+				<>
+					<Join road={road.wide} className="hidden lg:block" />
+					<Join road={road.narrow} className="lg:hidden" />
+				</>
+			)}
 		</>
 	);
 }
