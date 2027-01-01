@@ -18,7 +18,9 @@ Adam Grady's personal portfolio at adamgrady.dev. It presents experience, projec
 
 ## Positioning
 
-Adam leads AI adoption inside real engineering teams: building internal MCP tools, integrating agentic AI into existing systems, and mentoring other engineers on it. This is the thing a visitor should remember most.
+Adam finds a better way for a team to work, then gets people using it. He has done this with React and TypeScript, Figma, API testing and, most recently, AI tools, while building full products himself. This is the thing a visitor should remember most.
+
+AI is the current example, not the headline. Adam does not want the main tagline to lead with it, because it sounds like a fad.
 
 ## Operating Context
 
@@ -42,6 +44,7 @@ Technical facts:
 
 Confirmed decisions for the redesign:
 
+- The landing page is a journey across South Dakota, west to east: the Black Hills, then the prairie, then Sioux Falls.
 - Remove terminal mode (`/terminal`).
 - Keep employer details vague: describe the AI work without internal cost, accuracy or client details.
 
@@ -60,7 +63,7 @@ Confirmed decisions for the redesign:
 ## Product Principles
 
 - Evidence over hype. It should sound like a person, not a company, and never like a template.
-- Put evidence of AI leadership where a hiring team will find it quickly.
+- Show early how Adam makes the teams around him better.
 - Back claims with real projects, writing and plain description of the work.
 - Let the site itself demonstrate engineering skill, without making visitors work to find the basics.
 - Keep the stack understandable and dependencies few.
