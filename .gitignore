@@ -33,5 +33,13 @@ coverage/
 *.local
 
 .wrangler/
-.claude/
+.claude/*
+# Keep Impeccable (design skill, agents, hooks) in the repo
+!.claude/settings.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/impeccable/
+!.claude/agents/
+.claude/agents/*
+!.claude/agents/impeccable-*.md
 .mcp.json

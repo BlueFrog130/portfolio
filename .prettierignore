@@ -1,3 +1,6 @@
 dist
 node_modules
 pnpm-lock.yaml
+
+# Impeccable (vendored)
+.claude/
